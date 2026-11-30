@@ -13,10 +13,12 @@ Technically, a local VPN receives Android's system DNS queries and forwards them
 ## Features
 
 - DNS over HTTPS (HTTP/2 and HTTP/3), DNS over QUIC and DNS over TLS, each with hostname SNI or certificate-verified IP identity
-- No plaintext fallback: without a working encrypted upstream, queries fail with SERVFAIL
+- Killswitch by default: without a working encrypted upstream, queries fail with SERVFAIL. Optionally the app falls back to the network's system DNS or to encrypted servers you define yourself (DoH, DoH/3, DoT, DoQ), with a built-in server test
+- Picks the protocol per network automatically from measured speed and stability, remembers what worked on each Wi-Fi and on mobile data, and asks a second protocol in parallel when the first one stalls
+- Small in-memory DNS cache (512 answers) that briefly serves recently expired answers when the mobile connection stalls
 - Optional comprehensive mode: an on-device gVisor network stack also redirects apps that send DNS to public servers on port 53; there is no remote VPN exit and no TLS interception
 - Live statistics kept only in memory: answered and blocked queries, HaGeZi Pro / TIF categories, response times
-- Wi-Fi exceptions, app exceptions, local name protection (`home.arpa`, `.local`, `fritz.box`, private reverse zones and, on trusted Wi-Fi, the router's DHCP search domain if it is a private name) and optional router DNS for trusted Wi-Fi networks
+- Wi-Fi exceptions, app exceptions including system apps such as Android Auto, local name protection (`home.arpa`, `.local`, `fritz.box`, private reverse zones and, on trusted Wi-Fi, the router's DHCP search domain if it is a private name) and optional router DNS for trusted Wi-Fi networks
 - Pause for 5, 15 or 60 minutes from the app or the notification; automatic handling of Wi-Fi sign-in pages (only when encrypted DNS fails on that network, protection returns as soon as the network is unlocked)
 - Optional list of recently blocked domains (memory only) with a link to report false positives on Listseek
 - Status hints that tell apart no internet, an unreachable DNSBunker server and a disrupted DNS service; guide for using DNSBunker through Android's Private DNS without the app VPN
@@ -101,7 +103,7 @@ In comprehensive mode the tunnel carries public IPv4/IPv6 routes. A gVisor user-
 - [Privacy policy](https://dnsbunker.org/privacy.html)
 - [Terms of service](https://dnsbunker.org/tos.html)
 
-The app stores only its settings, the Wi-Fi names and app package names you add to rules, and the last known DNSBunker server addresses. Statistics and the optional list of blocked domains live in memory until the app process ends or you reset them. When encrypted DNS fails, the app may ask the network's DNS for `dnsbunker.org` and fetch `https://dnsbunker.org/app-status.json` to show a status notice.
+The app stores only its settings, the Wi-Fi names, app package names and fallback servers you add, and the last known DNSBunker server addresses. Statistics, the DNS cache and the optional list of blocked domains live in memory until protection stops, the app process ends or you reset them. If you choose a fallback, the system DNS or the servers you entered see your queries while DNSBunker is unreachable. When encrypted DNS fails, the app may ask the network's DNS for `dnsbunker.org` and fetch `https://dnsbunker.org/app-status.json` to show a status notice.
 
 ## License
 

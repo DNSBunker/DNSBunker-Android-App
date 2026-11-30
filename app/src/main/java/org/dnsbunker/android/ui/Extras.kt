@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,9 +37,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,6 +65,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
@@ -71,10 +79,111 @@ import org.dnsbunker.android.core.BlockedEntry
 import org.dnsbunker.android.core.BlockedLog
 import org.dnsbunker.android.core.DnsEndpoint
 import org.dnsbunker.android.core.DnsWire
+import org.dnsbunker.android.core.FallbackMode
+import org.dnsbunker.android.core.FallbackServer
 import org.dnsbunker.android.core.ProtectionStatus
 import org.dnsbunker.android.core.RuntimeSnapshot
 import org.dnsbunker.android.core.ServerStatus
 import java.net.URLEncoder
+
+@Composable
+internal fun fallbackSummary(settings: org.dnsbunker.android.core.DnsSettings): String = when (settings.fallbackMode) {
+    FallbackMode.KILLSWITCH -> stringResource(R.string.fallback_mode_killswitch)
+    FallbackMode.SYSTEM -> stringResource(R.string.fallback_mode_system)
+    FallbackMode.CUSTOM -> stringResource(R.string.fallback_mode_custom_count, settings.fallbackServers.size)
+}
+
+@Composable
+internal fun FallbackDialog(mode: FallbackMode, servers: List<String>, status: RuntimeSnapshot, test: (List<String>) -> Unit,
+    onSave: (FallbackMode, List<String>) -> Unit, onDismiss: () -> Unit) {
+    var chosen by remember { mutableStateOf(mode) }
+    var list by remember { mutableStateOf(servers) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { org.dnsbunker.android.core.AppState.update { it.copy(fallbackTests = emptyMap()) } }
+    var input by remember { mutableStateOf("") }
+    var invalid by remember { mutableStateOf(false) }
+    val canSave = chosen != FallbackMode.CUSTOM || list.isNotEmpty() || input.isNotBlank()
+    fun addPending(): Boolean {
+        if (input.isBlank()) return true
+        val parsed = FallbackServer.parse(input) ?: run { invalid = true; return false }
+        if (parsed.spec !in list && list.size < FallbackServer.LIMIT) list = list + parsed.spec
+        input = ""
+        return true
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.fallback_title)) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    Triple(FallbackMode.KILLSWITCH, R.string.fallback_mode_killswitch, R.string.fallback_mode_killswitch_body),
+                    Triple(FallbackMode.SYSTEM, R.string.fallback_mode_system, R.string.fallback_mode_system_body),
+                    Triple(FallbackMode.CUSTOM, R.string.fallback_mode_custom, R.string.fallback_mode_custom_body),
+                ).forEach { (value, title, body) ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(selected = chosen == value, role = Role.RadioButton) { chosen = value }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        RadioButton(selected = chosen == value, onClick = null)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(title), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Text(stringResource(body), fontSize = 12.sp, lineHeight = 16.sp,
+                                color = if (value == FallbackMode.SYSTEM) warning() else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                if (chosen == FallbackMode.CUSTOM) {
+                    for (server in list) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.weight(1f)) {
+                                Text(breakable(server), fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+                                    style = LocalTextStyle.current.copy(hyphens = androidx.compose.ui.text.style.Hyphens.None,
+                                        lineBreak = androidx.compose.ui.text.style.LineBreak.Simple))
+                                if (status.fallbackTests.containsKey(server)) {
+                                    val result = status.fallbackTests[server]
+                                    Text(if (result != null) stringResource(R.string.fallback_test_ok, result.first, result.second) else stringResource(R.string.fallback_test_failed),
+                                        fontSize = 12.sp, color = if (result != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                }
+                            }
+                            androidx.compose.material3.IconButton(onClick = { list = list - server }) {
+                                Icon(androidx.compose.material.icons.Icons.Default.Delete, contentDescription = stringResource(R.string.remove),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    if (list.isNotEmpty()) {
+                        val running = status.status != ProtectionStatus.OFF && status.status != ProtectionStatus.ERROR
+                        OutlinedButton(onClick = { test(list) }, enabled = running && !status.fallbackTesting) {
+                            Text(stringResource(if (status.fallbackTesting) R.string.fallback_test_running else R.string.fallback_test))
+                        }
+                        if (!running) Hint(stringResource(R.string.fallback_test_needs_protection))
+                    }
+                    if (list.size < FallbackServer.LIMIT) {
+                        OutlinedTextField(value = input, onValueChange = { input = it.trim(); invalid = false }, singleLine = true,
+                            isError = invalid, label = { Text(stringResource(R.string.fallback_add_label)) },
+                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { addPending() }),
+                            placeholder = { Text("tls://dns.example", fontFamily = FontFamily.Monospace) }, modifier = Modifier.fillMaxWidth())
+                        if (invalid) Hint(stringResource(R.string.fallback_invalid), MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { addPending() }) { Text(stringResource(R.string.fallback_add)) }
+                    }
+                    Hint(stringResource(R.string.fallback_formats))
+                    Hint(stringResource(R.string.fallback_bootstrap_hint))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (chosen != FallbackMode.CUSTOM) onSave(chosen, list)
+                else if (addPending() && list.isNotEmpty()) onSave(chosen, list)
+            }, enabled = canSave) { Text(stringResource(R.string.fallback_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+internal fun breakable(address: String): String =
+    address.replace(Regex("(?<=[^/:])/"), "\u200B/").replace("://", "://\u200B")
 
 const val LISTSEEK_URL = "https://hagezi-mirror.dnsbunker.org/listseek.php?q="
 
@@ -251,27 +360,41 @@ private fun categoryLabel(category: DnsWire.BlockCategory): String = when (categ
     else -> stringResource(R.string.category_short_other)
 }
 
-private data class AppItem(val pkg: String, val label: String)
+private data class AppItem(val pkg: String, val label: String, val system: Boolean)
+
+const val ANDROID_AUTO = "com.google.android.projection.gearhead"
 
 @Suppress("DEPRECATION")
-private fun loadApps(context: Context, selected: Set<String>): List<AppItem> {
+private fun loadApps(context: Context, selected: Set<String>, system: Boolean): List<AppItem> {
     val pm = context.packageManager
-    val found = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).mapNotNull { info ->
+    fun isSystem(pkg: String) = runCatching { pm.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 }.getOrDefault(false)
+    val launchable = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).mapNotNull { info ->
         val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
-        if (pkg == context.packageName) null else AppItem(pkg, info.loadLabel(pm).toString())
+        if (pkg == context.packageName) null else AppItem(pkg, info.loadLabel(pm).toString(), isSystem(pkg))
     }.distinctBy { it.pkg }
+    val systemApps = if (!system) emptyList() else pm.getInstalledPackages(android.content.pm.PackageManager.GET_PERMISSIONS)
+        .filter { info ->
+            info.packageName != context.packageName && launchable.none { it.pkg == info.packageName } &&
+                info.requestedPermissions?.contains(android.Manifest.permission.INTERNET) == true
+        }
+        .map { info -> AppItem(info.packageName, info.applicationInfo?.loadLabel(pm)?.toString() ?: info.packageName, true) }
+    val found = launchable + systemApps
     val others = selected.filter { pkg -> found.none { it.pkg == pkg } }.map { pkg ->
-        AppItem(pkg, runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg))
+        AppItem(pkg, runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg), isSystem(pkg))
     }
     return found + others
 }
+
+private fun installed(context: Context, pkg: String) = runCatching { context.packageManager.getApplicationInfo(pkg, 0); true }.getOrDefault(false)
 
 @Composable
 internal fun AppPickerDialog(selected: Set<String>, lockdown: Boolean, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var chosen by remember { mutableStateOf(selected) }
     var query by remember { mutableStateOf("") }
-    val apps by produceState<List<AppItem>?>(null) { value = withContext(Dispatchers.IO) { loadApps(context, selected) } }
+    var showSystem by remember { mutableStateOf(false) }
+    val apps by produceState<List<AppItem>?>(null, showSystem) { value = null; value = withContext(Dispatchers.IO) { loadApps(context, selected, showSystem) } }
+    val autoInstalled = remember { installed(context, ANDROID_AUTO) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -283,6 +406,23 @@ internal fun AppPickerDialog(selected: Set<String>, lockdown: Boolean, onDone: (
                 }
                 Hint(stringResource(R.string.apps_explainer))
                 if (lockdown) Hint(stringResource(R.string.apps_lockdown), warning())
+                if (autoInstalled && ANDROID_AUTO !in chosen) {
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp))
+                            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.apps_auto_hint), fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { chosen = chosen + ANDROID_AUTO }) { Text(stringResource(R.string.apps_auto_action)) }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().toggleable(value = showSystem, role = Role.Switch, onValueChange = { showSystem = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.apps_show_system), fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = showSystem, onCheckedChange = null)
+                }
                 OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
                     label = { Text(stringResource(R.string.apps_search)) }, modifier = Modifier.fillMaxWidth())
                 val list = apps
@@ -317,7 +457,8 @@ private fun AppRow(app: AppItem, checked: Boolean, onChange: (Boolean) -> Unit) 
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(app.label, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(app.pkg, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (app.system) stringResource(R.string.apps_system_tag) + " · " + app.pkg else app.pkg,
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Checkbox(checked = checked, onCheckedChange = null)
     }

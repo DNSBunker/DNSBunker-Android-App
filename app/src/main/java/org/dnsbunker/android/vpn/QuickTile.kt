@@ -43,8 +43,11 @@ class QuickTile : TileService() {
             ContextCompat.startForegroundService(this, Intent(this, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_RESUME))
             show(true)
         } else if (running()) {
-            startService(Intent(this, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_STOP))
-            show(false)
+            val stop = {
+                startService(Intent(this, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_STOP))
+                show(false)
+            }
+            if (isLocked) unlockAndRun { stop() } else stop()
         } else if (VpnService.prepare(this) == null) {
             ContextCompat.startForegroundService(this, Intent(this, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_START))
             show(true)

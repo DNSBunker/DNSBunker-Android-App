@@ -1,0 +1,6 @@
+- Wähle, was passiert, wenn DNSBunker nicht erreichbar ist: Killswitch, System-DNS oder eigene verschlüsselte Server (DoH, DoH/3, DoT, DoQ) mit Server-Test
+- Kabelloses Android Auto und ähnliche Apps funktionieren: Systemapps lassen sich ausnehmen, direkte Netzverbindungen sind erlaubt
+- Automatische Protokollwahl pro Netz nach Tempo und Stabilität
+- Kleiner DNS-Cache mit kurzen veralteten Antworten für Mobilfunk
+- Sicherheitshärtung für DNS über TCP, Router-DNS, Updates, Kachel und Sperrbildschirm
+- Klarere Texte und Zeilenumbrüche

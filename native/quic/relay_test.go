@@ -125,3 +125,37 @@ func TestVerifyServiceRequiresServiceName(t *testing.T) {
 		t.Fatal("missing certificate accepted")
 	}
 }
+
+func TestCustomServerValidation(t *testing.T) {
+	for _, host := range []string{"dns.example", "a-b.example.org", "x"} {
+		if !validHost(host) {
+			t.Fatalf("%s rejected", host)
+		}
+	}
+	for _, host := range []string{"", "-bad.example", "bad-.example", "a..b", "spa ce.example", "under_score.example"} {
+		if validHost(host) {
+			t.Fatalf("%q accepted", host)
+		}
+	}
+	for _, path := range []string{"/dns-query", "/resolve/abc"} {
+		if !validPath(path) {
+			t.Fatalf("%s rejected", path)
+		}
+	}
+	for _, path := range []string{"", "dns-query", "/a b", "/x?y", "/x\r\n"} {
+		if validPath(path) {
+			t.Fatalf("%q accepted", path)
+		}
+	}
+	if !usableCustomAddress(net.ParseIP("192.168.1.2")) || usableCustomAddress(net.ParseIP("127.0.0.1")) || usableCustomAddress(net.ParseIP("::")) {
+		t.Fatal("custom address rules")
+	}
+	c := &client{}
+	if c.portFor(0) != 853 || c.portFor(1) != 443 {
+		t.Fatal("default ports")
+	}
+	c.port = 8853
+	if c.portFor(0) != 8853 || c.portFor(1) != 8853 {
+		t.Fatal("custom port")
+	}
+}

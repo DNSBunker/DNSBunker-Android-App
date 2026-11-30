@@ -55,6 +55,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -120,7 +126,18 @@ fun DnsBunkerTheme(content: @Composable () -> Unit) {
         surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF7FAFE), surfaceContainer = Color(0xFFF0F5FB),
         surfaceContainerHigh = Color(0xFFEAF1F9), surfaceContainerHighest = Color(0xFFDCE7F3), outline = Color(0xFF8397AC),
     )
-    MaterialTheme(colorScheme = scheme, content = content)
+    val wrap = TextStyle(lineBreak = LineBreak.Paragraph, hyphens = Hyphens.None)
+    val base = Typography()
+    val typography = Typography(
+        displayLarge = base.displayLarge.merge(wrap), displayMedium = base.displayMedium.merge(wrap), displaySmall = base.displaySmall.merge(wrap),
+        headlineLarge = base.headlineLarge.merge(wrap), headlineMedium = base.headlineMedium.merge(wrap), headlineSmall = base.headlineSmall.merge(wrap),
+        titleLarge = base.titleLarge.merge(wrap), titleMedium = base.titleMedium.merge(wrap), titleSmall = base.titleSmall.merge(wrap),
+        bodyLarge = base.bodyLarge.merge(wrap), bodyMedium = base.bodyMedium.merge(wrap), bodySmall = base.bodySmall.merge(wrap),
+        labelLarge = base.labelLarge.merge(wrap), labelMedium = base.labelMedium.merge(wrap), labelSmall = base.labelSmall.merge(wrap),
+    )
+    MaterialTheme(colorScheme = scheme, typography = typography) {
+        ProvideTextStyle(LocalTextStyle.current.merge(wrap), content)
+    }
 }
 
 data class ScreenActions(
@@ -150,6 +167,9 @@ data class ScreenActions(
     val setExcludedApps: (Set<String>) -> Unit,
     val setRememberBlocked: (Boolean) -> Unit,
     val setCaptiveAuto: (Boolean) -> Unit,
+    val setAllowBypass: (Boolean) -> Unit,
+    val setFallback: (org.dnsbunker.android.core.FallbackMode, List<String>) -> Unit,
+    val testFallback: (List<String>) -> Unit,
 )
 
 private fun RuntimeSnapshot.isOff() = status == ProtectionStatus.OFF || status == ProtectionStatus.ERROR
@@ -440,6 +460,7 @@ private fun StatisticsPage(status: RuntimeSnapshot, settings: DnsSettings, actio
         InfoLine(stringResource(R.string.protocol), status.transport)
         InfoLine(stringResource(R.string.connect_latency), status.lastSetupMillis?.let { stringResource(R.string.latency_value, it) } ?: "—")
         InfoLine(stringResource(R.string.wall_latency), status.lastLatencyMillis?.let { stringResource(R.string.latency_value, it) } ?: "—")
+        InfoLine(stringResource(R.string.cache_hits), number.format(status.cacheHits))
         if (BuildConfig.DEBUG) {
             status.protocolHealth.sortedBy { it.name }.forEach { protocol ->
                 InfoLine(protocol.name + " · " + stringResource(R.string.warm_latency),
@@ -530,6 +551,7 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     var showLicenses by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
     var showPrivateDns by remember { mutableStateOf(false) }
+    var showFallback by remember { mutableStateOf(false) }
 
     PageTitle(stringResource(R.string.nav_settings))
 
@@ -543,6 +565,12 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
             RowDivider()
             SwitchRow(stringResource(R.string.captive_auto_title), stringResource(R.string.captive_auto_body), settings.captiveAuto, actions.setCaptiveAuto)
         }
+        RowDivider()
+        LinkRow(stringResource(R.string.fallback_title), fallbackSummary(settings), highlight = settings.fallbackMode == org.dnsbunker.android.core.FallbackMode.SYSTEM) {
+            showFallback = true
+        }
+        RowDivider()
+        SwitchRow(stringResource(R.string.bypass_title), stringResource(R.string.bypass_body), settings.allowBypass, actions.setAllowBypass)
         RowDivider()
         LinkRow(stringResource(R.string.always_on_title), stringResource(R.string.always_on_body), onClick = actions.openVpnSettings)
         if (android.os.Build.VERSION.SDK_INT >= 23) {
@@ -677,6 +705,8 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     if (showApps) AppPickerDialog(settings.excludedApps, status.lockdown,
         onDone = { actions.setExcludedApps(it); showApps = false }, onDismiss = { showApps = false })
     if (showPrivateDns) PrivateDnsHelperDialog(actions.openPrivateDnsSettings) { showPrivateDns = false }
+    if (showFallback) FallbackDialog(settings.fallbackMode, settings.fallbackServers, status, actions.testFallback,
+        onSave = { mode, servers -> actions.setFallback(mode, servers); showFallback = false }, onDismiss = { showFallback = false })
 }
 
 @Composable

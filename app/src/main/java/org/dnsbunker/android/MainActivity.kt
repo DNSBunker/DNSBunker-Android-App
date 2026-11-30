@@ -104,6 +104,14 @@ class MainActivity : ComponentActivity() {
             setExcludedApps = { apps -> change { it.copy(excludedApps = apps) } },
             setRememberBlocked = { enabled -> BlockedLog.enabled = enabled; change { it.copy(rememberBlocked = enabled) } },
             setCaptiveAuto = { enabled -> change { it.copy(captiveAuto = enabled) } },
+            setAllowBypass = { enabled -> change { it.copy(allowBypass = enabled) } },
+            setFallback = { mode, servers -> change { it.copy(fallbackMode = mode, fallbackServers = servers) } },
+            testFallback = { servers ->
+                val status = AppState.snapshot.value.status
+                if (status != ProtectionStatus.OFF && status != ProtectionStatus.ERROR)
+                    ContextCompat.startForegroundService(this, Intent(this, DnsVpnService::class.java)
+                        .setAction(DnsVpnService.ACTION_TEST_FALLBACK).putExtra(DnsVpnService.EXTRA_SERVERS, servers.toTypedArray()))
+            },
         )
         setContent {
             val status by AppState.snapshot.collectAsState()

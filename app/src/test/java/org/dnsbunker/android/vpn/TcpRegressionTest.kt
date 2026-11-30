@@ -71,8 +71,14 @@ class TcpRegressionTest {
     @Test fun `session cap and invalid DNS frame length are enforced`() = runTest {
         val sent = mutableListOf<ByteArray>()
         val proxy = DnsTcpProxy(backgroundScope, { error("must not resolve") }, { sent.add(it) })
-        repeat(65) { proxy.handle(syn(port = 42000 + it)) }
-        assertEquals(64, sent.size)
+        repeat(64) {
+            proxy.handle(syn(port = 42000 + it))
+            val synAck = parse(sent.last())
+            proxy.handle(syn(port = 42000 + it).copy(sequence = 0, acknowledgement = (synAck.sequence + 1) and 0xffff_ffffL, flags = DnsTcpPacket.ACK))
+        }
+        val established = sent.size
+        proxy.handle(syn(port = 43000))
+        assertEquals(established, sent.size)
         val client = syn(); val server = (parse(sent.first()).sequence + 1) and 0xffff_ffffL
         proxy.handle(client.copy(sequence = 0, acknowledgement = server, flags = DnsTcpPacket.ACK, payload = byteArrayOf(0, 1, 0)))
         assertTrue(parse(sent.last()).flags and DnsTcpPacket.RST != 0)
@@ -89,5 +95,15 @@ class TcpRegressionTest {
             bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte()
             assertNull(DnsTcpPacket.parse(bytes, bytes.size))
         }
+    }
+
+    @Test fun `half open connections cannot starve DNS over TCP`() = runTest {
+        val sent = mutableListOf<ByteArray>()
+        val proxy = DnsTcpProxy(backgroundScope, { DnsWire.servfail(it) }, { sent.add(it) })
+        repeat(64) { proxy.handle(syn(port = 20000 + it)) }
+        sent.clear()
+        proxy.handle(syn(port = 40000))
+        assertEquals(1, sent.size)
+        assertEquals(DnsTcpPacket.SYN or DnsTcpPacket.ACK, parse(sent[0]).flags)
     }
 }

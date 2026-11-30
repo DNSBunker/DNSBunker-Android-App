@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -40,6 +41,8 @@ type client struct {
 	cancel            context.CancelFunc
 	handshakeEnd      [2]atomic.Int64
 	handshakeDuration [2]atomic.Int64
+	port              int
+	path              string
 }
 
 var registry sync.Map
@@ -75,21 +78,72 @@ func config() *quic.Config {
 
 //export dnsbunker_create
 func dnsbunker_create(fd C.int, ipText *C.char, peerText *C.char, rootsText *C.char) C.longlong {
+	return create(fd, C.GoString(ipText), C.GoString(peerText), C.GoString(rootsText), 0, "/dns-query", true)
+}
+
+//export dnsbunker_create_custom
+func dnsbunker_create_custom(fd C.int, ipText *C.char, peerText *C.char, rootsText *C.char, port C.int, pathText *C.char) C.longlong {
+	return create(fd, C.GoString(ipText), C.GoString(peerText), C.GoString(rootsText), int(port), C.GoString(pathText), false)
+}
+
+func validHost(host string) bool {
+	if len(host) == 0 || len(host) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, r := range label {
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func validPath(path string) bool {
+	if len(path) == 0 || len(path) > 256 || path[0] != '/' {
+		return false
+	}
+	for _, r := range path {
+		if r <= ' ' || r == 0x7f || r == '#' || r == '?' {
+			return false
+		}
+	}
+	return true
+}
+
+func usableCustomAddress(ip net.IP) bool {
+	return ip != nil && !ip.IsLoopback() && !ip.IsUnspecified() && !ip.IsMulticast() && !ip.IsLinkLocalMulticast() && !ip.IsInterfaceLocalMulticast()
+}
+
+func create(fd C.int, ipValue string, peer string, rootsValue string, port int, path string, service bool) C.longlong {
 	file := os.NewFile(uintptr(fd), "protected-dns-udp")
 	if file == nil {
 		return 0
 	}
 	defer file.Close()
-	ip := net.ParseIP(C.GoString(ipText))
-	peer := C.GoString(peerText)
-	if !publicAddress(ip) {
+	ip := net.ParseIP(ipValue)
+	if literal := net.ParseIP(peer); literal != nil {
+		if !literal.Equal(ip) {
+			return 0
+		}
+		peer = ip.String()
+	}
+	if service {
+		if !publicAddress(ip) || (peer != serviceHost && peer != ip.String()) {
+			return 0
+		}
+	} else if !usableCustomAddress(ip) || (peer != ip.String() && !validHost(peer)) {
 		return 0
 	}
-	if peer != serviceHost && peer != ip.String() {
+	if port < 0 || port > 65535 || !validPath(path) {
 		return 0
 	}
 	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM([]byte(C.GoString(rootsText))) {
+	if !roots.AppendCertsFromPEM([]byte(rootsValue)) {
 		return 0
 	}
 	udp, err := net.FilePacketConn(file)
@@ -97,12 +151,16 @@ func dnsbunker_create(fd C.int, ipText *C.char, peerText *C.char, rootsText *C.c
 		return 0
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &client{udp: udp, address: ip, ctx: ctx, cancel: cancel, tls: &tls.Config{RootCAs: roots, ServerName: peer, MinVersion: tls.VersionTLS13, VerifyConnection: verifyService}}
+	tlsConfig := &tls.Config{RootCAs: roots, ServerName: peer, MinVersion: tls.VersionTLS13}
+	if service {
+		tlsConfig.VerifyConnection = verifyService
+	}
+	c := &client{udp: udp, address: ip, ctx: ctx, cancel: cancel, tls: tlsConfig, port: port, path: path}
 	c.transport = &quic.Transport{Conn: udp}
 	c.h3 = &http3.Transport{TLSClientConfig: c.tls.Clone(), QUICConfig: config(), DisableCompression: true, MaxResponseHeaderBytes: 16384,
 		Dial: func(ctx context.Context, _ string, t *tls.Config, q *quic.Config) (*quic.Conn, error) {
 			start := time.Now()
-			conn, err := c.transport.Dial(ctx, &net.UDPAddr{IP: c.address, Port: 443}, t, q)
+			conn, err := c.transport.Dial(ctx, &net.UDPAddr{IP: c.address, Port: c.portFor(1)}, t, q)
 			if err == nil {
 				c.handshakeDuration[1].Store(time.Since(start).Milliseconds())
 				c.handshakeEnd[1].Store(time.Now().UnixNano())
@@ -114,6 +172,16 @@ func dnsbunker_create(fd C.int, ipText *C.char, peerText *C.char, rootsText *C.c
 	return C.longlong(id)
 }
 
+func (c *client) portFor(kind int) int {
+	if c.port > 0 {
+		return c.port
+	}
+	if kind == 1 {
+		return 443
+	}
+	return 853
+}
+
 func (c *client) connection(ctx context.Context) (*quic.Conn, error) {
 	c.doqMu.Lock()
 	defer c.doqMu.Unlock()
@@ -123,7 +191,7 @@ func (c *client) connection(ctx context.Context) (*quic.Conn, error) {
 	t := c.tls.Clone()
 	t.NextProtos = []string{"doq"}
 	start := time.Now()
-	conn, err := c.transport.Dial(ctx, &net.UDPAddr{IP: c.address, Port: 853}, t, config())
+	conn, err := c.transport.Dial(ctx, &net.UDPAddr{IP: c.address, Port: c.portFor(0)}, t, config())
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +228,10 @@ func (c *client) query(ctx context.Context, kind int, q []byte) ([]byte, error) 
 	if net.ParseIP(host) != nil && c.address.To4() == nil {
 		host = "[" + host + "]"
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+host+"/dns-query", bytes.NewReader(q))
+	if port := c.portFor(1); port != 443 {
+		host = host + ":" + strconv.Itoa(port)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+host+c.path, bytes.NewReader(q))
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,6 @@
+- Choose what happens when DNSBunker is unreachable: killswitch, system DNS or your own encrypted servers (DoH, DoH/3, DoT, DoQ) with a server test
+- Wireless Android Auto and similar apps work: system apps can be excluded and apps may use direct network connections
+- Automatic protocol choice per network by speed and stability
+- Small DNS cache with short stale answers for mobile data
+- Security hardening for DNS over TCP, router DNS, updates, the tile and the lock screen
+- Clearer texts and line breaks

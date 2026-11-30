@@ -84,4 +84,35 @@ class FeatureAuditTest {
         assertTrue(DnsPrivacyPolicy.isLocal("printer.home.example.com", "home.arpa,home.example.com"))
         assertFalse(DnsPrivacyPolicy.isLocal("www.example.com", "home.arpa,home.example.com"))
     }
+
+    @Test fun `fallback servers are parsed strictly`() {
+        assertEquals("tls://dns.example", FallbackServer.parse("tls://DNS.example")?.spec)
+        assertEquals(FallbackKind.DOQ, FallbackServer.parse("quic://dns.example:8853")?.kind)
+        assertEquals(8853, FallbackServer.parse("quic://dns.example:8853")?.port)
+        assertEquals("/dns-query", FallbackServer.parse("https://dns.example")?.path)
+        assertEquals("/resolve", FallbackServer.parse("h3://dns.example/resolve")?.path)
+        assertEquals("[2001:db8::1]", FallbackServer.parse("tls://[2001:db8::1]")?.spec?.removePrefix("tls://"))
+        assertEquals("192.168.1.2", FallbackServer.parse("tls://192.168.1.2")?.host)
+        listOf("http://dns.example", "udp://9.9.9.9", "https://user@dns.example", "https://dns.example/q?x=1", "tls://dns.example/path",
+            "tls://bad_host.example", "tls://dns.example:0", "tls://127.0.0.1", "quic://", "dns.example", "").forEach {
+            assertNull(it, FallbackServer.parse(it))
+        }
+        assertEquals(FallbackMode.KILLSWITCH, FallbackMode.of(null))
+        assertEquals(FallbackMode.CUSTOM, FallbackMode.of("custom"))
+    }
+
+    @Test fun `carrier and benchmark ranges stay outside comprehensive routes`() {
+        fun covered(ip: String): Boolean {
+            val b = InetAddress.getByName(ip).address
+            return RoutePlan.publicRoutes.any { r -> b.size == r.address.address.size &&
+                java.math.BigInteger(1, b).shiftRight(b.size * 8 - r.prefix) == java.math.BigInteger(1, r.address.address).shiftRight(b.size * 8 - r.prefix) }
+        }
+        listOf("100.64.0.1", "100.127.255.254", "192.0.0.4", "198.18.0.1", "198.19.255.1").forEach { assertFalse(it, covered(it)) }
+        listOf("100.128.0.1", "1.1.1.1", "198.20.0.1").forEach { assertTrue(it, covered(it)) }
+    }
+
+    @Test fun `server addresses break only after the scheme and before path segments`() {
+        assertEquals("h3://\u200Bcloudflare-dns.com\u200B/dns-query", org.dnsbunker.android.ui.breakable("h3://cloudflare-dns.com/dns-query"))
+        assertEquals("tls://\u200B1.1.1.1", org.dnsbunker.android.ui.breakable("tls://1.1.1.1"))
+    }
 }

@@ -12,6 +12,8 @@
 <ul>
 <li>Ein Schalter zum Einschalten, klarer Status und Live-Statistik: beantwortete und blockierte Anfragen, HaGeZi-Filterkategorien (Pro und TIF) und Antwortzeiten.</li>
 <li>WLAN-Ausnahmen für Netze, in denen du das lokale DNS nutzen möchtest, und App-Ausnahmen für Apps, die mit gefiltertem DNS Probleme haben.</li>
+<li>Du wählst, was passiert, wenn DNSBunker nicht erreichbar ist: Killswitch (Voreinstellung), das DNS des Netzwerks oder eigene verschlüsselte Server (DoH, DoH/3, DoT, DoQ).</li>
+<li>Wählt pro Netz automatisch das schnellste und stabilste Protokoll und hält einen kleinen Antwort-Cache für wackelige Mobilfunkverbindungen.</li>
 <li>Pause für 5, 15 oder 60 Minuten aus der App oder der Benachrichtigung. WLAN-Anmeldeseiten in Hotels, Zügen oder Cafés werden erkannt und automatisch durchgelassen.</li>
 <li>Optionale Liste zuletzt blockierter Domains mit Link zum Melden von Fehlalarmen.</li>
 <li>Klare Hinweise, ob der DNSBunker-Server oder das Netz das Problem ist, und eine Anleitung, DNSBunker über Androids „Privates DNS“ ohne App-VPN zu nutzen.</li>

@@ -11,6 +11,13 @@ JNIEXPORT jlong JNICALL Java_org_dnsbunker_android_core_NativeQuic_nativeCreate(
  jlong result=dnsbunker_create(fd,(char*)a,(char*)b,(char*)c);
  (*e)->ReleaseStringUTFChars(e,ip,a);(*e)->ReleaseStringUTFChars(e,peer,b);(*e)->ReleaseStringUTFChars(e,roots,c);return result;
 }
+JNIEXPORT jlong JNICALL Java_org_dnsbunker_android_core_NativeQuic_nativeCreateCustom(JNIEnv *e,jclass cls,jint fd,jstring ip,jstring peer,jstring roots,jint port,jstring path){
+ const char *a=(*e)->GetStringUTFChars(e,ip,0),*b=(*e)->GetStringUTFChars(e,peer,0),*c=(*e)->GetStringUTFChars(e,roots,0),*d=(*e)->GetStringUTFChars(e,path,0);
+ jlong result=0;
+ if(a&&b&&c&&d)result=dnsbunker_create_custom(fd,(char*)a,(char*)b,(char*)c,port,(char*)d);
+ if(a)(*e)->ReleaseStringUTFChars(e,ip,a);if(b)(*e)->ReleaseStringUTFChars(e,peer,b);if(c)(*e)->ReleaseStringUTFChars(e,roots,c);if(d)(*e)->ReleaseStringUTFChars(e,path,d);
+ return result;
+}
 static jbyteArray query_result(JNIEnv *e,jlong handle,jint kind,jbyteArray query,jint timeout,int timed){
  jsize n=(*e)->GetArrayLength(e,query);if(n<12||n>65535)return NULL;
  jbyte *q=(*e)->GetByteArrayElements(e,query,0);if(!q)return NULL;

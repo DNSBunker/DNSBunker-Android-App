@@ -17,6 +17,9 @@ data class DnsSettings(
     val excludedApps: Set<String> = emptySet(),
     val rememberBlocked: Boolean = false,
     val captiveAuto: Boolean = true,
+    val allowBypass: Boolean = true,
+    val fallbackMode: FallbackMode = FallbackMode.KILLSWITCH,
+    val fallbackServers: List<String> = emptyList(),
 )
 
 class UserSettings(context: Context) {
@@ -53,6 +56,10 @@ class UserSettings(context: Context) {
         excludedApps = prefs.getStringSet("excluded_apps", emptySet())?.toSet() ?: emptySet(),
         rememberBlocked = prefs.getBoolean("remember_blocked", false),
         captiveAuto = prefs.getBoolean("captive_auto", true),
+        allowBypass = prefs.getBoolean("allow_bypass", true),
+        fallbackMode = FallbackMode.of(prefs.getString("fallback_mode", null)),
+        fallbackServers = prefs.getString("fallback_servers", "").orEmpty().lines().map { it.trim() }
+            .filter { FallbackServer.parse(it) != null }.take(FallbackServer.LIMIT),
     )
 
     fun update(transform: (DnsSettings) -> DnsSettings) {
@@ -71,6 +78,9 @@ class UserSettings(context: Context) {
             .putStringSet("excluded_apps", next.excludedApps)
             .putBoolean("remember_blocked", next.rememberBlocked)
             .putBoolean("captive_auto", next.captiveAuto)
+            .putBoolean("allow_bypass", next.allowBypass)
+            .putString("fallback_mode", next.fallbackMode.key)
+            .putString("fallback_servers", next.fallbackServers.joinToString("\n"))
             .remove("domain_history")
             .apply()
         value.value = next

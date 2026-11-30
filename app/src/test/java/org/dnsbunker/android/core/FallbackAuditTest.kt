@@ -50,4 +50,46 @@ class FallbackAuditTest {
    assertTrue(job.await().isFailure);assertEquals(0,second.calls)
   }finally{client.close();controller.destroy()}
  }
+
+ @Test fun `stalled first transport is hedged by the second one`() = runBlocking {
+  val controller=Robolectric.buildService(DnsVpnService::class.java).create()
+  val slow=Fake("DoH/2 · IP"){delay(5_000);answer(it)};val fast=Fake("DoH/2 · SNI"){answer(it)}
+  val client=DnsClient(controller.get(),null,DnsSettings(),transportOverride=listOf(slow,fast))
+  try {
+   val started=System.nanoTime();val result=client.resolve(DnsWire.healthQuery(),false)
+   val ms=(System.nanoTime()-started)/1_000_000
+   assertTrue(DnsWire.validResponse(result.copyOf(2)+result.copyOfRange(2,result.size),result));assertEquals("DoH/2 · SNI",client.lastTransport)
+   assertTrue("took $ms ms",ms<2_500);assertEquals(1,fast.calls)
+  }finally{client.close();controller.destroy()}
+ }
+ @Test fun `unstable transport falls behind a stable one and memory survives a new client`() {
+  val memory=TransportMemory.slot("test-network")!!
+  var now=0L;val policy=TransportPolicy(memory){now}
+  val names=listOf("DoQ · IP","DoH/2 · IP")
+  policy.success("DoQ · IP",20);policy.success("DoH/2 · IP",60)
+  assertEquals("DoQ · IP",policy.order(names).first())
+  repeat(3){policy.failure("DoQ · IP");now+=70_000;policy.success("DoQ · IP",20)}
+  assertEquals("DoH/2 · IP",policy.order(names).first())
+  val next=TransportPolicy(TransportMemory.slot("test-network")){now}
+  assertTrue(next.state("DoQ · IP").ready);assertEquals(policy.order(names),next.order(names))
+  assertTrue(next.hedgeDelay("DoH/2 · IP") in 200..1200);assertEquals(700,TransportPolicy().hedgeDelay("DoT · IP"))
+  now+=60*60_000;assertEquals("DoQ · IP",policy.order(names).first())
+  TransportMemory.clear()
+ }
+
+ @Test fun `fresh cache hits skip the network and stale ones answer while the server stalls`() = runBlocking {
+  val controller=Robolectric.buildService(DnsVpnService::class.java).create()
+  val slow=Fake("DoH/2 · IP"){delay(4_000);answer(it)}
+  val client=DnsClient(controller.get(),null,DnsSettings(),transportOverride=listOf(slow))
+  try {
+   DnsCache.clear()
+   val q=DnsWire.healthQuery();val now=System.nanoTime()/1_000_000
+   DnsCache.store(q,answer(q),now)
+   val fresh=client.resolve(q);assertTrue(DnsWire.validResponse(q,fresh));assertEquals(0,slow.calls)
+   DnsCache.clear();DnsCache.store(q,answer(q),now-90_000)
+   val started=System.nanoTime();val stale=client.resolve(DnsWire.healthQuery().also{it[0]=q[0];it[1]=q[1]})
+   val ms=(System.nanoTime()-started)/1_000_000
+   assertTrue(DnsWire.validResponse(q,stale));assertTrue("took $ms ms",ms in 1_500..3_000);assertEquals(1,slow.calls)
+  }finally{DnsCache.clear();client.close();controller.destroy()}
+ }
 }

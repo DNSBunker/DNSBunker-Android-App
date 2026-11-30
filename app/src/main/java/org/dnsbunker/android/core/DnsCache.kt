@@ -1,0 +1,133 @@
+package org.dnsbunker.android.core
+
+import java.util.Locale
+
+object DnsCache {
+    const val MAX_ENTRIES = 512
+    const val MAX_TTL = 3600L
+    const val STALE_SECONDS = 120L
+    const val STALE_TTL = 30L
+    private const val MAX_SIZE = 4096
+
+    class Hit(val response: ByteArray, val fresh: Boolean, val category: DnsWire.BlockCategory)
+    private class Entry(val response: ByteArray, val storedAt: Long, val ttl: Long, val category: DnsWire.BlockCategory)
+
+    private val entries = object : LinkedHashMap<String, Entry>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?) = size > MAX_ENTRIES
+    }
+
+    private fun u16(data: ByteArray, at: Int) = ((data[at].toInt() and 255) shl 8) or (data[at + 1].toInt() and 255)
+
+    private fun skipName(data: ByteArray, start: Int): Int {
+        var at = start
+        repeat(128) {
+            val length = data[at].toInt() and 255
+            when {
+                length == 0 -> return at + 1
+                length and 0xc0 == 0xc0 -> { require(at + 1 < data.size); return at + 2 }
+                length and 0xc0 != 0 -> throw IllegalArgumentException("label type")
+                else -> at += 1 + length
+            }
+            require(at < data.size)
+        }
+        throw IllegalArgumentException("name too long")
+    }
+
+    private fun questionEnd(message: ByteArray): Int = skipName(message, 12) + 4
+
+    private fun doBit(message: ByteArray): Boolean = runCatching {
+        var at = questionEnd(message)
+        val count = u16(message, 6) + u16(message, 8)
+        repeat(count) { at = skipName(message, at); at += 10 + u16(message, at + 8) }
+        repeat(u16(message, 10)) {
+            at = skipName(message, at)
+            if (u16(message, at) == 41) return@runCatching (message[at + 6].toInt() and 0x80) != 0
+            at += 10 + u16(message, at + 8)
+        }
+        false
+    }.getOrDefault(false)
+
+    fun key(query: ByteArray): String? = runCatching {
+        if (query.size < 17 || u16(query, 4) != 1 || (query[2].toInt() and 0xf8) != 0) return@runCatching null
+        val end = questionEnd(query)
+        require(end <= query.size)
+        val name = DnsWire.firstQuestionName(query).trimEnd('.').lowercase(Locale.ROOT)
+        val type = u16(query, end - 4)
+        val klass = u16(query, end - 2)
+        val cd = (query[3].toInt() and 0x10) != 0
+        "$name|$type|$klass|$cd|${doBit(query)}"
+    }.getOrNull()
+
+    private fun ttlOf(response: ByteArray): Long? = runCatching {
+        val rcode = response[3].toInt() and 15
+        if ((response[2].toInt() and 0x02) != 0 || (rcode != 0 && rcode != 3) || response.size > MAX_SIZE) return@runCatching null
+        var at = questionEnd(response)
+        val answers = u16(response, 6)
+        val authority = u16(response, 8)
+        var minimum = Long.MAX_VALUE
+        var soa: Long? = null
+        repeat(answers + authority) { index ->
+            at = skipName(response, at)
+            require(at + 10 <= response.size)
+            val type = u16(response, at)
+            val ttl = ((u16(response, at + 4).toLong() shl 16) or u16(response, at + 6).toLong())
+            val length = u16(response, at + 8)
+            val data = at + 10
+            require(data + length <= response.size)
+            if (index < answers && rcode == 0) minimum = minOf(minimum, ttl)
+            if (index >= answers && type == 6 && length >= 22) {
+                val tail = data + length - 4
+                val soaMinimum = (u16(response, tail).toLong() shl 16) or u16(response, tail + 2).toLong()
+                soa = minOf(ttl, soaMinimum)
+            }
+            at = data + length
+        }
+        val ttl = if (answers > 0 && rcode == 0) minimum else soa ?: return@runCatching null
+        ttl.coerceAtMost(MAX_TTL).takeIf { it > 0 }
+    }.getOrNull()
+
+    fun store(query: ByteArray, response: ByteArray, nowMillis: Long = System.nanoTime() / 1_000_000) {
+        val key = key(query) ?: return
+        val ttl = ttlOf(response) ?: return
+        val entry = Entry(response.copyOf(), nowMillis, ttl, DnsWire.blockCategory(response))
+        synchronized(entries) { entries[key] = entry }
+    }
+
+    fun lookup(query: ByteArray, nowMillis: Long = System.nanoTime() / 1_000_000): Hit? {
+        val key = key(query) ?: return null
+        val entry = synchronized(entries) { entries[key] } ?: return null
+        val age = ((nowMillis - entry.storedAt) / 1000).coerceAtLeast(0)
+        val fresh = age < entry.ttl
+        if (!fresh && age >= entry.ttl + STALE_SECONDS) {
+            synchronized(entries) { if (entries[key] === entry) entries.remove(key) }
+            return null
+        }
+        val adjusted = adjust(entry.response, query, if (fresh) age else -1) ?: return null
+        return Hit(adjusted, fresh, entry.category)
+    }
+
+    private fun adjust(cached: ByteArray, query: ByteArray, age: Long): ByteArray? = runCatching {
+        val response = cached.copyOf()
+        response[0] = query[0]; response[1] = query[1]
+        val clientEnd = questionEnd(query)
+        val cachedEnd = questionEnd(response)
+        require(clientEnd == cachedEnd)
+        query.copyInto(response, 12, 12, clientEnd)
+        var at = cachedEnd
+        repeat(u16(response, 6) + u16(response, 8) + u16(response, 10)) {
+            at = skipName(response, at)
+            require(at + 10 <= response.size)
+            if (u16(response, at) != 41) {
+                val old = (u16(response, at + 4).toLong() shl 16) or u16(response, at + 6).toLong()
+                val next = if (age < 0) STALE_TTL else (old - age).coerceAtLeast(0)
+                response[at + 4] = (next ushr 24).toByte(); response[at + 5] = (next ushr 16).toByte()
+                response[at + 6] = (next ushr 8).toByte(); response[at + 7] = next.toByte()
+            }
+            at += 10 + u16(response, at + 8)
+            require(at <= response.size)
+        }
+        response
+    }.getOrNull()
+
+    fun clear() = synchronized(entries) { entries.clear() }
+}

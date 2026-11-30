@@ -44,6 +44,7 @@ class DnsTcpProxy(
     companion object {
         private const val MAX_SESSIONS = 64
         private const val SESSION_NANOS = 60_000_000_000L
+        private const val HANDSHAKE_NANOS = 10_000_000_000L
         private const val MAX_REQUEST = 65537
         private const val MSS = 536
         private const val MASK = 0xffff_ffffL
@@ -59,7 +60,7 @@ class DnsTcpProxy(
         val key = key(packet)
         lock.withLock {
             val now = System.nanoTime()
-            sessions.entries.removeAll { now - it.value.touchedAt > SESSION_NANOS }
+            sessions.entries.removeAll { now - it.value.touchedAt > if (it.value.established) SESSION_NANOS else HANDSHAKE_NANOS }
 
             if ((packet.flags and DnsTcpPacket.RST) != 0) {
                 sessions.remove(key)
@@ -67,7 +68,7 @@ class DnsTcpProxy(
             }
             if ((packet.flags and DnsTcpPacket.SYN) != 0) {
                 if(sessions[key]?.completed==true)sessions.remove(key)
-                if(sessions.size>=MAX_SESSIONS)sessions.entries.firstOrNull {it.value.completed}?.key?.let {sessions.remove(it)}
+                if(sessions.size>=MAX_SESSIONS)(sessions.entries.firstOrNull {it.value.completed} ?: sessions.entries.firstOrNull {!it.value.established})?.key?.let {sessions.remove(it)}
                 val existing = sessions[key]
                 if (existing != null && !existing.established &&
                     packet.sequence == inc(existing.expectedClient, -1)

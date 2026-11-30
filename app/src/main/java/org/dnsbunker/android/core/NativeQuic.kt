@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
 object NativeQuic {
     val available: Boolean = runCatching { System.loadLibrary("dnsbunker_quic"); true }.getOrDefault(false)
     @JvmStatic external fun nativeCreate(fd: Int, ip: String, peer: String, roots: String): Long
+    @JvmStatic external fun nativeCreateCustom(fd: Int, ip: String, peer: String, roots: String, port: Int, path: String): Long
     @JvmStatic external fun nativeQuery(handle: Long, kind: Int, query: ByteArray, timeoutMillis: Int): ByteArray
     @JvmStatic external fun nativeQueryTimed(handle:Long,kind:Int,query:ByteArray,timeoutMillis:Int):ByteArray
     @JvmStatic external fun nativeClose(handle: Long)

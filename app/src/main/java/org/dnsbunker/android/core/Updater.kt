@@ -208,6 +208,7 @@ object Updater {
         val installed = pm.getPackageInfo(context.packageName, flags)
         if (PackageInfoCompat.getLongVersionCode(archive) <= PackageInfoCompat.getLongVersionCode(installed)) throw IOException("Not newer")
         val remote = signers(archive)
+        if (remote.isEmpty() && Build.VERSION.SDK_INT >= 28) throw IOException("Unsigned APK")
         if (remote.isNotEmpty() && remote != signers(installed)) throw IOException("Signature mismatch")
     }
 

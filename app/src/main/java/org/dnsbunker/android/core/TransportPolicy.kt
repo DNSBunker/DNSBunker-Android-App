@@ -1,31 +1,72 @@
 package org.dnsbunker.android.core
 
-class TransportPolicy(private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000 }) {
-    data class Health(val ready: Boolean = false, val failures: Int = 0, val retryAt: Long = 0, val latency: Long = Long.MAX_VALUE)
-    private val states = mutableMapOf<String, Health>()
-    @Synchronized fun success(name: String, latency: Long) { states[name] = Health(true, latency = latency) }
+object TransportMemory {
+    private val slots = java.util.concurrent.ConcurrentHashMap<String, MutableMap<String, TransportPolicy.Health>>()
+    fun slot(key: String?): MutableMap<String, TransportPolicy.Health>? =
+        key?.let { slots.getOrPut(it) { java.util.Collections.synchronizedMap(mutableMapOf()) } }
+    fun clear() = slots.clear()
+}
+
+class TransportPolicy(
+    private val memory: MutableMap<String, Health>? = null,
+    private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
+    data class Health(
+        val ready: Boolean = false, val failures: Int = 0, val retryAt: Long = 0, val latency: Long = Long.MAX_VALUE,
+        val average: Double = 0.0, val samples: Int = 0, val failureRate: Double = 0.0, val updatedAt: Long = 0,
+    )
+    private fun decayed(health: Health): Double {
+        val age = (nowMillis() - health.updatedAt).coerceAtLeast(0)
+        return health.failureRate * Math.pow(0.5, age / 300_000.0)
+    }
+    private val states = mutableMapOf<String, Health>().apply {
+        memory?.let { saved -> synchronized(saved) { for ((name, health) in saved) put(name, health.copy(retryAt = 0, failures = 0)) } }
+    }
+    private fun store(name: String, health: Health) { states[name] = health; memory?.put(name, health) }
+    @Synchronized fun success(name: String, latency: Long) {
+        val old = states[name] ?: Health()
+        val measured = latency.takeIf { it in 0 until Long.MAX_VALUE }
+        val average = when { measured == null -> old.average; old.samples == 0 -> measured.toDouble(); else -> old.average * 0.7 + measured * 0.3 }
+        store(name, Health(true, 0, 0, measured ?: old.latency, average, old.samples + if (measured == null) 0 else 1, decayed(old) * 0.8, nowMillis()))
+    }
+    @Synchronized fun slow(name: String, elapsed: Long) {
+        val old = states[name] ?: return
+        if (old.samples == 0) return
+        store(name, old.copy(average = old.average * 0.7 + elapsed * 0.3, failureRate = decayed(old) * 0.8 + 0.1, updatedAt = nowMillis()))
+    }
     @Synchronized fun failure(name: String) {
         val old = states[name] ?: Health()
         val failures = (old.failures + 1).coerceAtMost(6)
-        states[name] = Health(false, failures, nowMillis() + (2_000L shl failures).coerceAtMost(60_000))
+        store(name, old.copy(ready = false, failures = failures, retryAt = nowMillis() + (2_000L shl failures).coerceAtMost(60_000),
+            failureRate = decayed(old) * 0.8 + 0.2, updatedAt = nowMillis()))
     }
     @Synchronized fun state(name: String) = states[name] ?: Health()
     @Synchronized fun canTry(name: String) = nowMillis() >= (states[name]?.retryAt ?: 0)
     private fun quic(name: String) = name.startsWith("DoQ") || name.startsWith("DoH/3")
     @Synchronized fun order(names: List<String>): List<String> {
         val usable = names.filter { canTry(it) && (!quic(it) || state(it).ready) }
-        if (usable.isNotEmpty()) return rank(usable)
+        if (usable.isNotEmpty()) return usable.sortedWith(compareBy<String>({ score(it) }, { staticRank(it) }))
         return names.filterNot(::quic).sortedBy { state(it).retryAt }.take(2)
     }
-    private fun rank(names: List<String>): List<String> = names.sortedBy { name ->
-        val h = state(name)
-        when {
-            h.ready && name.startsWith("DoH/3") -> 0
-            h.ready && name.startsWith("DoQ") -> 1
-            name == "DoH/2 · IP" -> 2
-            name.startsWith("DoH/2") -> 3
-            else -> 4
+    @Synchronized fun hedgeDelay(name: String): Long {
+        val health = state(name)
+        if (health.samples == 0) return 700
+        return (health.average * 2.5 + 40).toLong().coerceIn(200, 1200)
+    }
+    private fun score(name: String): Double {
+        val health = state(name)
+        return when {
+            health.samples > 0 -> health.average + decayed(health) * 600 - if (quic(name)) 5 else 0
+            quic(name) && health.ready -> 0.0
+            else -> 10_000.0 + staticRank(name)
         }
+    }
+    private fun staticRank(name: String) = when {
+        name.startsWith("DoH/3") -> 0
+        name.startsWith("DoQ") -> 1
+        name == "DoH/2 · IP" -> 2
+        name.startsWith("DoH/2") -> 3
+        else -> 4
     }
 }
 
