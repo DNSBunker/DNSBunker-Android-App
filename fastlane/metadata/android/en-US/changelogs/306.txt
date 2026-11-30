@@ -1,0 +1,3 @@
+- Wi-Fi sign-in pages, for example in supermarkets, load reliably: DNSBunker steps aside right away, even while mobile data keeps running. Protection is back on after the sign-in, at the latest after 10 minutes
+- After a network change with the screen off, for example when leaving your home Wi-Fi, DNSBunker recovers faster without you having to open the app
+- During a Wi-Fi sign-in, protection can be resumed directly

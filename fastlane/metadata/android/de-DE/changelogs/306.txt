@@ -1,0 +1,3 @@
+- WLAN-Anmeldeseiten, etwa im Supermarkt, laden zuverlässig: DNSBunker hält sich sofort heraus, auch wenn mobile Daten weiterlaufen. Nach der Anmeldung, spätestens nach 10 Minuten, ist der Schutz wieder an
+- Nach einem Netzwechsel bei ausgeschaltetem Bildschirm, etwa beim Verlassen des WLANs zu Hause, ist DNSBunker schneller wieder bereit, ohne dass du die App öffnen musst
+- Während einer WLAN-Anmeldung lässt sich der Schutz direkt fortsetzen

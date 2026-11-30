@@ -229,10 +229,10 @@
         <item quantity="other">%d приложения используют обычный DNS</item>
     </plurals>
     <string name="status_portal">Вход в Wi-Fi</string>
-    <string name="portal_detail">Эта сеть Wi-Fi требует входа. До этого DNSBunker не вмешивается, а затем автоматически снова включает защиту.</string>
-    <string name="portal_notification">Вход в Wi-Fi: защита ненадолго приостановлена</string>
+    <string name="portal_detail">Эта сеть Wi-Fi требует входа. До этого DNSBunker не вмешивается, но не дольше чем до %1$s, а затем сам снова включает защиту.</string>
+    <string name="portal_notification">Вход в Wi-Fi: защита приостановлена не дольше чем до %1$s</string>
     <string name="captive_auto_title">Разрешать страницы входа Wi-Fi</string>
-    <string name="captive_auto_body">Распознаёт страницы входа в отелях, поездах или кафе и позволяет им загрузиться без DNSBunker, но только если зашифрованный DNS в этой сети не работает. Защита включается автоматически, как только Wi-Fi разблокирован.</string>
+    <string name="captive_auto_body">Распознаёт страницы входа в отелях, поездах, кафе или магазинах и позволяет им загрузиться без DNSBunker не дольше 10 минут. Защита включается автоматически, как только Wi-Fi разблокирован.</string>
     <string name="about_title">Что делает DNSBunker?</string>
     <string name="about_ads_title">Меньше рекламы и слежки</string>
     <string name="about_ads_body">Рекламные и следящие адреса из списка HaGeZi Pro просто не открываются: в приложениях, играх и браузере. Это также экономит трафик и заряд.</string>

@@ -228,10 +228,10 @@
         <item quantity="other">%d apps usan el DNS normal</item>
     </plurals>
     <string name="status_portal">Inicio de sesión Wi-Fi</string>
-    <string name="portal_detail">Esta red Wi-Fi requiere iniciar sesión. DNSBunker se aparta hasta entonces y vuelve a activar la protección automáticamente después.</string>
-    <string name="portal_notification">Inicio de sesión Wi-Fi: protección en pausa</string>
+    <string name="portal_detail">Esta red Wi-Fi requiere iniciar sesión. DNSBunker se aparta hasta entonces, como máximo hasta las %1$s, y después vuelve a activar la protección por sí solo.</string>
+    <string name="portal_notification">Inicio de sesión Wi-Fi: protección en pausa como máximo hasta las %1$s</string>
     <string name="captive_auto_title">Permitir páginas de inicio de sesión Wi-Fi</string>
-    <string name="captive_auto_body">Detecta páginas de inicio de sesión en hoteles, trenes o cafeterías y las deja cargar sin DNSBunker, solo si el DNS cifrado no funciona en esa red. La protección vuelve automáticamente cuando el Wi-Fi queda desbloqueado.</string>
+    <string name="captive_auto_body">Detecta páginas de inicio de sesión en hoteles, trenes, cafeterías o tiendas y las deja cargar sin DNSBunker durante 10 minutos como máximo. La protección vuelve automáticamente cuando el Wi-Fi queda desbloqueado.</string>
     <string name="about_title">¿Qué hace DNSBunker?</string>
     <string name="about_ads_title">Menos anuncios y rastreo</string>
     <string name="about_ads_body">Las direcciones de anuncios y rastreo de la lista HaGeZi Pro nunca se alcanzan, en apps, juegos y en el navegador. Eso también ahorra datos y batería.</string>

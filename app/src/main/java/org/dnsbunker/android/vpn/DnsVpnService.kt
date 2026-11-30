@@ -19,6 +19,8 @@ import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -91,6 +93,9 @@ class DnsVpnService : VpnService() {
         private const val TUN_V4 = "198.18.0.2"
         private const val DNS_V6 = "fd77:db4b::1"
         private const val TUN_V6 = "fd77:db4b::2"
+        const val PORTAL_LIMIT_MS = 10 * 60_000L
+        private const val WAKE_MS = 45_000L
+        private const val SETTLE_MS = 45_000L
     }
 
     @Volatile private var stopping = false
@@ -106,6 +111,15 @@ class DnsVpnService : VpnService() {
     private var pauseJob: Job? = null
     @Volatile private var portalNetwork: Network? = null
     private var portalJob: Job? = null
+    private val portalSince = ConcurrentHashMap<Network, Long>()
+    @Volatile private var lastNetworkChange = 0L
+    private val wake by lazy {
+        (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DNSBunker:network")
+            .apply { setReferenceCounted(false) }
+    }
+    private fun stayAwake() { try { wake.acquire(WAKE_MS) } catch (_: Exception) { } }
+    private fun allowSleep() { try { if (wake.isHeld) wake.release() } catch (_: Exception) { } }
+    private fun settling() = SystemClock.elapsedRealtime() - lastNetworkChange < SETTLE_MS
     private var diagnosisJob: Job? = null
     private var lastDiagnosis = 0L
     private val networkEpoch = AtomicLong(0)
@@ -150,14 +164,16 @@ class DnsVpnService : VpnService() {
         knownDomains.remove(network)
         capabilities.remove(network)
         knownSsid.remove(network)
+        portalSince.remove(network)
         invalidateResolver(network)
-        scheduleNetworkChange()
+        scheduleNetworkChange(fast = network == portalNetwork)
     }
     private fun underlayChanged(network: Network, caps: NetworkCapabilities) {
         val before = knownSsid[network]
         val old = capabilities.put(network, caps)
         val after = rememberSsid(network, caps)
-        if (old == null || meaningfulChange(old, caps) || before != after) scheduleNetworkChange()
+        val portalChanged = captive(caps) != (old?.let(::captive) ?: false)
+        if (old == null || meaningfulChange(old, caps) || before != after) scheduleNetworkChange(fast = portalChanged)
     }
     private fun newNetworkCallback(): ConnectivityManager.NetworkCallback =
         if (Build.VERSION.SDK_INT >= 31) {
@@ -306,6 +322,9 @@ class DnsVpnService : VpnService() {
                 diagnosisJob?.cancel()
                 portalJob?.cancel()
                 portalNetwork = null
+                portalSince.clear()
+                PauseAlarm.cancelPortal(this)
+                allowSleep()
                 clearWarning()
                 notificationText = null
                 networkEpoch.incrementAndGet()
@@ -331,6 +350,7 @@ class DnsVpnService : VpnService() {
             ACTION_RESUME -> {
                 settings.setPausedUntil(0)
                 PauseAlarm.cancel(this)
+                portalNetwork?.let { portalSince[it] = -1L }
                 scope.launch { reconcile() }
             }
             ACTION_TEST_FALLBACK -> {
@@ -347,14 +367,28 @@ class DnsVpnService : VpnService() {
         return START_STICKY
     }
 
-    private fun scheduleNetworkChange() {
+    private fun scheduleNetworkChange(fast: Boolean = false) {
         if (stopping) return
+        stayAwake()
+        lastNetworkChange = SystemClock.elapsedRealtime()
         networkEpoch.incrementAndGet()
         networkChangedJob?.cancel()
         networkChangedJob = scope.launch {
-            delay(1800)
+            delay(if (fast) 250 else 1800)
             reconcile()
         }
+    }
+
+    private fun portalExpired(network: Network, now: Long = SystemClock.elapsedRealtime()): Boolean =
+        portalSince[network]?.let { it < 0 || now - it >= PORTAL_LIMIT_MS } == true
+
+    @Suppress("DEPRECATION")
+    private fun captiveNetwork(): Network? = networkManager.allNetworks.firstOrNull { network ->
+        val caps = capabilities[network] ?: networkManager.getNetworkCapabilities(network)
+        caps != null && captive(caps) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED) &&
+            (Build.VERSION.SDK_INT < 28 || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_FOREGROUND))
     }
 
     private fun meaningfulChange(old: NetworkCapabilities, next: NetworkCapabilities): Boolean =
@@ -370,9 +404,12 @@ class DnsVpnService : VpnService() {
         portalJob = scope.launch {
             while (isActive && portalNetwork == network) {
                 delay(20_000)
+                if (portalNetwork != network) break
+                if (portalExpired(network)) { reconcile(); break }
                 val reachable = try { DnsClient(this@DnsVpnService, network, profile).use { it.probe() } }
                     catch (c: CancellationException) { throw c } catch (_: Exception) { false }
-                if (reachable && portalNetwork == network) { portalNetwork = null; reconcile(); break }
+                if (reachable && portalNetwork == network && Build.VERSION.SDK_INT >= 23)
+                    runCatching { networkManager.reportNetworkConnectivity(network, true) }
             }
         }
     }
@@ -435,8 +472,9 @@ class DnsVpnService : VpnService() {
         val profile = settings.current()
         val currentSsid = ssid(underlay)
         val caps=underlay?.let { capabilities[it] ?: networkManager.getNetworkCapabilities(it) }
+        val captiveNet = captiveNetwork()
         AppState.update { it.copy(underlayAvailable=underlay!=null,currentWifi=currentSsid,lockdown=lockdownEnabled,
-            captivePortal=caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)==true,
+            captivePortal=captiveNet!=null || caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)==true,
             underlayValidated=caps?.let { validated(it) }==true) }
         activeNetwork = underlay
         BlockedLog.enabled = profile.rememberBlocked
@@ -444,6 +482,7 @@ class DnsVpnService : VpnService() {
         val paused = !lockdownEnabled && pausedUntil > System.currentTimeMillis()
         if (pausedUntil != 0L && !paused) { settings.setPausedUntil(0); PauseAlarm.cancel(this) }
         if (paused) {
+            allowSleep()
             closeTunnel()
             resolver = null
             val time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(pausedUntil))
@@ -459,22 +498,30 @@ class DnsVpnService : VpnService() {
         }
         pauseJob?.cancel()
         if (AppState.snapshot.value.pausedUntil != null) AppState.update { it.copy(pausedUntil = null) }
-        val portal = portalNetwork
-        if (portal != null && (portal != underlay || !captive(caps) || lockdownEnabled || !profile.captiveAuto)) {
-            portalNetwork = null
+        val portal = captiveNet?.takeIf { !lockdownEnabled && profile.captiveAuto && !portalExpired(it) }
+        if (portal != portalNetwork) {
             portalJob?.cancel()
+            portalNetwork = portal
+            if (portal == null) PauseAlarm.cancelPortal(this)
         }
-        if (underlay != null && portalNetwork == underlay) {
+        if (portal != null) {
+            allowSleep()
+            val now = SystemClock.elapsedRealtime()
+            val since = portalSince.getOrPut(portal) { now }
             closeTunnel()
             resolver = null
+            PauseAlarm.schedulePortal(this, since + PORTAL_LIMIT_MS)
+            val until = System.currentTimeMillis() + (since + PORTAL_LIMIT_MS - now).coerceAtLeast(0)
+            val time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(until))
             AppState.update { it.copy(status = ProtectionStatus.PORTAL, transport = "—", serverStatus = ServerStatus.UNKNOWN, networkDomains = emptyList(),
-                serverMessage = null, detail = getString(R.string.portal_detail)) }
-            refreshNotification(getString(R.string.portal_notification))
-            watchPortal(underlay, profile)
+                serverMessage = null, detail = getString(R.string.portal_detail, time)) }
+            refreshNotification(getString(R.string.portal_notification, time))
+            watchPortal(portal, profile)
             return@withLock
         }
         val exempt = WifiPolicy.exempt(currentSsid, profile.exemptSsids, lockdownEnabled)
         if (exempt) {
+            allowSleep()
             closeTunnel()
             resolver = null
             AppState.update { it.copy(status = ProtectionStatus.WIFI_EXEMPT, transport = "—", networkDomains = emptyList(), detail = getString(R.string.wifi_exempt_detail, currentSsid)) }
@@ -553,6 +600,7 @@ class DnsVpnService : VpnService() {
         }
         if (Build.VERSION.SDK_INT >= 22) setUnderlyingNetworks(underlay?.let { arrayOf(it) } ?: emptyArray())
         if (underlay == null) {
+            allowSleep()
             AppState.update { it.copy(status = ProtectionStatus.DEGRADED, detail = getString(R.string.offline_detail), transport = "—", padding = profile.ednsPaddingEnabled) }
             refreshNotification(getString(R.string.offline_notification))
         } else if(changed || AppState.snapshot.value.status != ProtectionStatus.ACTIVE) {
@@ -563,9 +611,10 @@ class DnsVpnService : VpnService() {
                 val healthy = client?.probe() == true && TunHealthProbe.check()
                 if (!stopping && epoch == networkEpoch.get() && client === resolver && tunnel != null) {
                     reportHealth(healthy)
+                    if (!healthy) restartWatchdog()
                 }
             }
-        }
+        } else allowSleep()
         if (profile.watchdogEnabled && watchdogJob?.isActive != true) {
             watchdogJob = scope.launch { watchConnection() }
         }
@@ -658,6 +707,7 @@ class DnsVpnService : VpnService() {
             }
         }
         if (recover) {
+            stayAwake()
             delay((500L shl recoveryAttempt.coerceAtMost(5)).coerceAtMost(16_000L))
             recoveryAttempt++
             reconcileMutex.withLock { recoveryScheduled = false }
@@ -712,21 +762,21 @@ class DnsVpnService : VpnService() {
         scope.launch { if (client.refreshEndpoints() && client === resolver) reconcile(renewResolver = true) }
     }
 
+    private fun restartWatchdog() {
+        if (stopping || !settings.current().watchdogEnabled) return
+        watchdogJob?.cancel()
+        watchdogJob = scope.launch { watchConnection() }
+    }
+
     private fun reportHealth(healthy: Boolean) {
         if (stopping) return
         if (healthy) {
+            allowSleep()
             recoveryAttempt = 0
             if (Build.VERSION.SDK_INT >= 23) vpnNetwork?.let { networkManager.reportNetworkConnectivity(it,true) }
             AppState.update { it.copy(serverStatus = ServerStatus.OK, serverMessage = null) }
             resolver?.let(::refreshEndpoints)
         } else {
-            val underlay = activeNetwork
-            val caps = underlay?.let { capabilities[it] ?: networkManager.getNetworkCapabilities(it) }
-            if (underlay != null && captive(caps) && !lockdownEnabled && settings.current().captiveAuto && portalNetwork != underlay) {
-                portalNetwork = underlay
-                scope.launch { reconcile() }
-                return
-            }
             diagnoseFailure()
         }
         val mode = settings.current().fallbackMode
@@ -762,7 +812,11 @@ class DnsVpnService : VpnService() {
         var consecutiveFailures = 0
         while (scope.isActive) {
             val interactive = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
-            delay(when { AppState.snapshot.value.status != ProtectionStatus.ACTIVE -> 10_000L; interactive -> 60_000L; else -> 300_000L })
+            delay(when {
+                AppState.snapshot.value.status != ProtectionStatus.ACTIVE -> if (settling()) 3_000L else 10_000L
+                interactive -> 60_000L
+                else -> 300_000L
+            })
             if (!settings.current().watchdogEnabled || tunnel == null) continue
             val client = resolver
             client?.startBackgroundProbes()
@@ -823,6 +877,7 @@ class DnsVpnService : VpnService() {
             .setOnlyAlertOnce(true)
         when (AppState.snapshot.value.status) {
             ProtectionStatus.PAUSED -> builder.addAction(0, getString(R.string.resume_short), serviceIntent(20, ACTION_RESUME))
+            ProtectionStatus.PORTAL -> builder.addAction(0, getString(R.string.resume_short), serviceIntent(24, ACTION_RESUME))
             ProtectionStatus.ACTIVE, ProtectionStatus.DEGRADED -> if (!lockdownEnabled) {
                 listOf(Triple(21, 5, R.string.notif_pause_5), Triple(22, 15, R.string.notif_pause_15), Triple(23, 60, R.string.notif_pause_60))
                     .forEach { (code, minutes, label) ->
@@ -844,7 +899,7 @@ class DnsVpnService : VpnService() {
             ProtectionStatus.DEGRADED -> getString(if (activeNetwork == null) R.string.offline_detail else R.string.health_failed)
             ProtectionStatus.ERROR -> getString(R.string.vpn_error_detail)
             ProtectionStatus.WIFI_EXEMPT -> getString(R.string.wifi_exempt_detail, ssid(activeNetwork).orEmpty())
-            ProtectionStatus.PORTAL -> getString(R.string.portal_detail)
+            ProtectionStatus.PORTAL -> AppState.snapshot.value.detail
             ProtectionStatus.PAUSED -> getString(R.string.paused_detail,
                 android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(settings.pausedUntil())))
             ProtectionStatus.OFF -> getString(R.string.off_detail)
@@ -861,6 +916,9 @@ class DnsVpnService : VpnService() {
         settings.setPausedUntil(0)
         PauseAlarm.cancel(this)
         stopping=true
+        allowSleep()
+        PauseAlarm.cancelPortal(this)
+        portalSince.clear()
         networkEpoch.incrementAndGet()
         resolver=null
         healthJob?.cancel();watchdogJob?.cancel()
@@ -873,6 +931,7 @@ class DnsVpnService : VpnService() {
 
     override fun onDestroy() {
         stopping = true
+        allowSleep()
         resolver = null
         healthJob?.cancel()
         try { networkManager.unregisterNetworkCallback(vpnCallback) } catch (_: Exception) { }

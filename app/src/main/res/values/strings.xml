@@ -227,10 +227,10 @@
         <item quantity="other">%d apps use the normal DNS</item>
     </plurals>
     <string name="status_portal">Wi-Fi sign-in</string>
-    <string name="portal_detail">This Wi-Fi needs a sign-in. DNSBunker steps aside until then and turns protection back on automatically afterwards.</string>
-    <string name="portal_notification">Wi-Fi sign-in: protection briefly paused</string>
+    <string name="portal_detail">This Wi-Fi needs a sign-in. DNSBunker steps aside until then, at most until %1$s, and turns protection back on by itself right after.</string>
+    <string name="portal_notification">Wi-Fi sign-in: protection paused until %1$s at most</string>
     <string name="captive_auto_title">Allow Wi-Fi sign-in pages</string>
-    <string name="captive_auto_body">Detects sign-in pages in hotels, trains or cafés and lets them load without DNSBunker. Only when encrypted DNS does not work on that network. Protection returns automatically once the Wi-Fi is unlocked.</string>
+    <string name="captive_auto_body">Detects sign-in pages in hotels, trains, cafés or shops and lets them load without DNSBunker for at most 10 minutes. Protection returns automatically once the Wi-Fi is unlocked.</string>
     <string name="about_title">What does DNSBunker do?</string>
     <string name="about_ads_title">Fewer ads and less tracking</string>
     <string name="about_ads_body">Ad and tracking addresses from the HaGeZi Pro list are never reached, in apps, games and the browser. That also saves data and battery.</string>

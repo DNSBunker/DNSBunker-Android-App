@@ -352,8 +352,8 @@ private fun StatusHero(status: RuntimeSnapshot, onConnect: () -> Unit, onPause: 
                 Icon(Icons.Default.Wifi, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.open_captive), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
-            TextButton(onClick = onConnect, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(stringResource(R.string.stop)) }
+            TextButton(onClick = onResume, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(stringResource(R.string.resume)) }
         } else if (status.status == ProtectionStatus.PAUSED) {
             Button(onClick = onResume, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))

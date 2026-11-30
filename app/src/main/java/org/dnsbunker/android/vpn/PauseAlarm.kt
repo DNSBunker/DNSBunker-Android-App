@@ -20,6 +20,19 @@ object PauseAlarm {
     fun cancel(context: Context) {
         (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(intent(context))
     }
+
+    private fun portalIntent(context: Context) = PendingIntent.getBroadcast(context, 31, Intent(context, PauseReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    fun schedulePortal(context: Context, atElapsed: Long) {
+        val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        if (Build.VERSION.SDK_INT >= 23) alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsed, portalIntent(context))
+        else alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsed, portalIntent(context))
+    }
+
+    fun cancelPortal(context: Context) {
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(portalIntent(context))
+    }
 }
 
 class PauseReceiver : BroadcastReceiver() {

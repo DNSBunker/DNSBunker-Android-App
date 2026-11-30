@@ -227,10 +227,10 @@
         <item quantity="other">%d Apps nutzen das normale DNS</item>
     </plurals>
     <string name="status_portal">WLAN-Anmeldung</string>
-    <string name="portal_detail">Dieses WLAN verlangt eine Anmeldung. DNSBunker hält sich bis dahin heraus und schaltet den Schutz danach automatisch wieder ein.</string>
-    <string name="portal_notification">WLAN-Anmeldung: Schutz kurz pausiert</string>
+    <string name="portal_detail">Dieses WLAN verlangt eine Anmeldung. DNSBunker hält sich bis dahin heraus, höchstens bis %1$s, und schaltet den Schutz danach sofort selbst wieder ein.</string>
+    <string name="portal_notification">WLAN-Anmeldung: Schutz pausiert, längstens bis %1$s</string>
     <string name="captive_auto_title">WLAN-Anmeldeseiten erlauben</string>
-    <string name="captive_auto_body">Erkennt Anmeldeseiten in Hotels, Zügen oder Cafés und lässt sie ohne DNSBunker laden, aber nur, wenn verschlüsseltes DNS in diesem Netz nicht funktioniert. Sobald das WLAN freigeschaltet ist, ist der Schutz automatisch wieder an.</string>
+    <string name="captive_auto_body">Erkennt Anmeldeseiten in Hotels, Zügen, Cafés oder Läden und lässt sie höchstens 10 Minuten ohne DNSBunker laden. Sobald das WLAN freigeschaltet ist, ist der Schutz automatisch wieder an.</string>
     <string name="about_title">Was macht DNSBunker?</string>
     <string name="about_ads_title">Weniger Werbung und Tracking</string>
     <string name="about_ads_body">Werbe- und Tracking-Adressen aus der HaGeZi-Pro-Liste werden gar nicht erst erreicht, egal ob in Apps, Spielen oder im Browser. Das spart auch Datenvolumen und Akku.</string>
