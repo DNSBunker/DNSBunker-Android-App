@@ -27,14 +27,18 @@ object TileRefresher {
 class QuickTile : TileService() {
     private fun running() = AppState.snapshot.value.status.let { it != ProtectionStatus.OFF && it != ProtectionStatus.ERROR }
 
-    private fun paused() = AppState.snapshot.value.status == ProtectionStatus.PAUSED
+    private fun paused() = AppState.snapshot.value.status.let { it == ProtectionStatus.PAUSED || it == ProtectionStatus.PORTAL }
 
     override fun onStartListening() = show(running() && !paused(), paused())
 
     private fun show(active: Boolean, paused: Boolean = false) {
         val tile = qsTile ?: return
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        if (Build.VERSION.SDK_INT >= 29) tile.subtitle = if (paused) getString(R.string.tile_paused) else null
+        if (Build.VERSION.SDK_INT >= 29) tile.subtitle = when {
+            !paused -> null
+            AppState.snapshot.value.status == ProtectionStatus.PORTAL -> getString(R.string.status_portal)
+            else -> getString(R.string.tile_paused)
+        }
         tile.updateTile()
     }
 

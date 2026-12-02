@@ -121,15 +121,15 @@ class DnsTcpProxy(
                     val input = session.incoming.toByteArray()
                     if (input.size >= 2) {
                         val length = ((input[0].toInt() and 255) shl 8) or (input[1].toInt() and 255)
-                        if (length !in 12..65535 || input.size > length + 2) {
+                        if (length !in 12..65535) {
                             sessions.remove(key)
                             send(session, session.nextServer, session.expectedClient,
                                 DnsTcpPacket.RST or DnsTcpPacket.ACK)
                             return@withLock
                         }
-                        if (input.size == length + 2) {
+                        if (input.size >= length + 2) {
                             session.dispatched = true
-                            val dns = input.copyOfRange(2, input.size)
+                            val dns = input.copyOfRange(2, length + 2)
                             launchSafely(session) { resolveAndSend(key, session, dns) }
                         }
                     }

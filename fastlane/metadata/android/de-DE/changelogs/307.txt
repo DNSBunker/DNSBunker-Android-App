@@ -1,0 +1,6 @@
+- Blockiert ein Netz DNSBunker und gibt dafür falsche Serveradressen aus, prüft die App diese jetzt erst anhand des Serverzertifikats. Bisher konnte DNS nach dem Verlassen so eines Netzes bis zu 10 Minuten ausfallen
+- Mit „Öffentliche DNS-Anfragen abfangen“ hingen neue Verbindungen manchmal mehrere Sekunden oder brachen ab, wenn eine App kurz hintereinander denselben Server ansprach. Das ist behoben
+- In diesem Modus läuft der Datenverkehr jetzt ohne Umweg direkt im nativen Teil der App: weniger Akkuverbrauch und kürzere Antwortzeiten
+- Weniger Hintergrundaktivität, solange der Schutz pausiert, das WLAN ausgenommen oder eine Anmeldeseite offen ist
+- Die Kachel in den Schnelleinstellungen zeigt eine WLAN-Anmeldung an, ein Tippen schaltet den Schutz wieder ein
+- Größerer Zwischenspeicher für Antworten

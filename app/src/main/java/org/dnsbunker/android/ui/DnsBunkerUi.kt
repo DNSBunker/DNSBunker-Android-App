@@ -113,14 +113,14 @@ private const val LICENSE_ID = "GPL-3.0-or-later"
 @Composable
 fun DnsBunkerTheme(content: @Composable () -> Unit) {
     val scheme = if (isSystemInDarkTheme()) darkColorScheme(
-        primary = Accent, onPrimary = Navy, background = Navy, onBackground = Color(0xFFF5F9FF),
+        primary = Accent, onPrimary = Navy, secondary = Accent, onSecondary = Navy, background = Navy, onBackground = Color(0xFFF5F9FF),
         surface = Color(0xFF102749), onSurface = Color(0xFFF5F9FF), surfaceVariant = Color(0xFF193557),
         onSurfaceVariant = Color(0xFFADC3DA), secondaryContainer = Color(0xFF153D62), onSecondaryContainer = Accent,
         surfaceContainerLowest = Color(0xFF081C38), surfaceContainerLow = Color(0xFF0D2242), surfaceContainer = Color(0xFF102749),
         surfaceContainerHigh = Color(0xFF15304F), surfaceContainerHighest = Color(0xFF1C3A5C), outline = Color(0xFF5B7899),
         error = Color(0xFFFFB4AB),
     ) else lightColorScheme(
-        primary = Blue, onPrimary = Color.White, background = Color(0xFFF4F8FC),
+        primary = Blue, onPrimary = Color.White, secondary = Blue, onSecondary = Color.White, background = Color(0xFFF4F8FC),
         onBackground = Navy, surface = Color.White, onSurface = Navy, surfaceVariant = Color(0xFFE2F0FC),
         onSurfaceVariant = Color(0xFF4B5F74), secondaryContainer = Color(0xFFE2F0FC), onSecondaryContainer = Blue,
         surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF7FAFE), surfaceContainer = Color(0xFFF0F5FB),

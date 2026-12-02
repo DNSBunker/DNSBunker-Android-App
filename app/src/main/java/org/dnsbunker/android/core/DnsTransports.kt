@@ -79,17 +79,43 @@ object DnsEndpoint {
         return true
     }
 
-    fun bootstrap(network: Network): Boolean {
+    fun bootstrap(service: VpnService, network: Network): Boolean {
         val now = System.currentTimeMillis()
         if (now - lastBootstrap < 10 * 60_000L) return false
         lastBootstrap = now
-        val found = runCatching { network.getAllByName(HOST).toList() }.getOrDefault(emptyList()).filter(::usable)
-        if (found.isEmpty()) return false
-        val next = select(found + addresses + fallback)
+        val found = runCatching { network.getAllByName(HOST).toList() }.getOrDefault(emptyList())
+        val sockets = ProtectedSockets(service, network)
+        return adopt(found) { genuine(sockets, it) }
+    }
+
+    internal fun adopt(found: List<InetAddress>, verify: (InetAddress) -> Boolean): Boolean {
+        val known = (addresses + fallback).mapNotNull { it.hostAddress }.toSet()
+        val usableFound = found.filter(::usable).distinctBy { it.hostAddress }
+        val confirmed = usableFound.filter { it.hostAddress in known } +
+            usableFound.filter { it.hostAddress !in known }.take(4).filter(verify)
+        if (confirmed.isEmpty()) return false
+        val next = select(confirmed + addresses + fallback)
         if (next.map { it.hostAddress } == addresses.map { it.hostAddress }) return false
         addresses = next
         return true
     }
+
+    private fun genuine(sockets: ProtectedSockets, address: InetAddress): Boolean = runCatching {
+        sockets.newSocket().use { raw ->
+            raw.connect(InetSocketAddress(address, 443), 2000)
+            raw.soTimeout = 3000
+            (Trust.socketFactory.createSocket(raw, HOST, 443, true) as SSLSocket).use { tls ->
+                if (Build.VERSION.SDK_INT >= 24) {
+                    tls.sslParameters = tls.sslParameters.apply {
+                        endpointIdentificationAlgorithm = "HTTPS"
+                        serverNames = listOf(SNIHostName(HOST))
+                    }
+                } else runCatching { tls.javaClass.getMethod("setHostname", String::class.java).invoke(tls, HOST) }
+                tls.startHandshake()
+                Trust.verifyPeer(HOST, tls.session)
+            }
+        }
+    }.getOrDefault(false)
 
     fun url(address: InetAddress) = "https://" + if (address is Inet6Address) "[${address.hostAddress}]/dns-query" else "${address.hostAddress}/dns-query"
 }
@@ -383,7 +409,7 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
             if (AppState.snapshot.value.fallbackActive) AppState.update { it.copy(fallbackActive = false, fallbackServer = null) }
             if (recordMetrics) DnsCache.store(originalMessage, answer)
             if (recordMetrics && (claim == null || claim.compareAndSet(false, true))) {
-                AppState.update { it.copy(transport=name) }
+                if (AppState.snapshot.value.transport != name) AppState.update { it.copy(transport=name) }
                 val category=DnsWire.blockCategory(answer)
                 AppState.recordQuery(ms,category!=DnsWire.BlockCategory.NONE,category,exchange.timing)
                 if (BlockedLog.enabled && category != DnsWire.BlockCategory.NONE)

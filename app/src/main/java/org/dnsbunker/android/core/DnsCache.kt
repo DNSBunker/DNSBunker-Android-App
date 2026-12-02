@@ -3,7 +3,7 @@ package org.dnsbunker.android.core
 import java.util.Locale
 
 object DnsCache {
-    const val MAX_ENTRIES = 512
+    const val MAX_ENTRIES = 2048
     const val MAX_TTL = 3600L
     const val STALE_SECONDS = 120L
     const val STALE_TTL = 30L

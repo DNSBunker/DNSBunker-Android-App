@@ -42,6 +42,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -620,38 +621,48 @@ class DnsVpnService : VpnService() {
         }
     }
 
-    private suspend fun readPackets(descriptor: ParcelFileDescriptor,intercept:Boolean=false,underlay:Network?=null) {
-        if(tunnel!==descriptor||stopping)return
+    private suspend fun resolveQuery(query: ByteArray, metrics: Boolean = true): ByteArray {
+        val current = resolver ?: return DnsWire.servfail(query)
+        return try {
+            val answer = current.resolve(query, metrics)
+            if (current === resolver) answer else DnsWire.servfail(query)
+        }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { DnsWire.servfail(query) }
+    }
+
+    private suspend fun relayPackets(descriptor: ParcelFileDescriptor, underlay: Network?) {
+        val native = try {
+            NativeFullTunnel.start(this, underlay, descriptor, { scope.launch { recoverTunnel(descriptor) } }) { query, udp, port ->
+                val answer = resolveQuery(query, !TunHealthProbe.isHealthPort(port))
+                if (udp) DnsWire.udpSafeResponse(query, answer) else answer
+            }
+        } catch (cancelled: CancellationException) { throw cancelled
+        } catch (_: Exception) { scope.launch { recoverTunnel(descriptor) }; return }
+        if (tunnel !== descriptor || stopping) { native.close(); return }
+        fullStack = native
+        try { awaitCancellation() }
+        finally {
+            native.close()
+            if (fullStack === native) fullStack = null
+        }
+    }
+
+    private suspend fun readPackets(descriptor: ParcelFileDescriptor, intercept: Boolean = false, underlay: Network? = null) {
+        if (tunnel !== descriptor || stopping) return
+        if (intercept) return relayPackets(descriptor, underlay)
         val input = FileInputStream(descriptor.fileDescriptor)
-        val output=FileOutputStream(descriptor.fileDescriptor)
-        sessionStreams[descriptor]=input to output
+        val output = FileOutputStream(descriptor.fileDescriptor)
+        sessionStreams[descriptor] = input to output
         val buffer = ByteArray(65535)
         val tunnelScope = CoroutineScope(SupervisorJob(job) + Dispatchers.IO)
-        fun writePacket(bytes:ByteArray) {
+        fun sendPacket(bytes: ByteArray) {
             synchronized(outputLock) {
-                if(tunnel===descriptor&&!stopping)output.write(bytes)
+                if (tunnel === descriptor && !stopping) output.write(bytes)
             }
         }
-        suspend fun sendPacket(bytes:ByteArray)=writePacket(bytes)
-        suspend fun resolveQuery(query: ByteArray, metrics: Boolean = true): ByteArray {
-            val current = resolver ?: return DnsWire.servfail(query)
-            return try {
-                val answer = current.resolve(query,metrics)
-                if (current === resolver) answer else DnsWire.servfail(query)
-            }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { DnsWire.servfail(query) }
-        }
-        val native=try{if(intercept)NativeFullTunnel.start(this,underlay,{bytes->
-            try{writePacket(bytes)}catch(_:IOException){scope.launch{recoverTunnel(descriptor)}}
-        }) {query,udp,port ->
-            val answer=resolveQuery(query,!TunHealthProbe.isHealthPort(port))
-            if(udp)DnsWire.udpSafeResponse(query,answer)else answer
-        }else null}catch(error:Exception){tunnelScope.cancel();scope.launch{recoverTunnel(descriptor)};return}
-        if(tunnel!==descriptor||stopping){native?.close();tunnelScope.cancel();sessionStreams.remove(descriptor);return}
-        if(native!=null)fullStack=native
         val permits = Semaphore(128)
-        val tcp = DnsTcpProxy(tunnelScope, { resolveQuery(it) }, ::sendPacket) {
+        val tcp = DnsTcpProxy(tunnelScope, { resolveQuery(it) }, { sendPacket(it) }) {
             scope.launch { recoverTunnel(descriptor) }
         }
         try {
@@ -659,7 +670,6 @@ class DnsVpnService : VpnService() {
                 val length = input.read(buffer)
                 if (length < 0) throw IOException("TUN closed")
                 if (length == 0) continue
-                if(native!=null){native.input(buffer,length);continue}
                 val request = DnsUdpPacket.parse(buffer, length)
                 if (request == null) {
                     val segment = DnsTcpPacket.parse(buffer, length)
@@ -672,9 +682,8 @@ class DnsVpnService : VpnService() {
                 if (!DnsWire.validQuery(request.dnsMessage) || !permits.tryAcquire()) continue
                 val responseJob = tunnelScope.launch {
                     try {
-                        val answer = resolveQuery(request.dnsMessage,!TunHealthProbe.isHealthPort(request.sourcePort))
-                        val reply = DnsUdpPacket.response(request, DnsWire.udpSafeResponse(request.dnsMessage, answer))
-                        sendPacket(reply)
+                        val answer = resolveQuery(request.dnsMessage, !TunHealthProbe.isHealthPort(request.sourcePort))
+                        sendPacket(DnsUdpPacket.response(request, DnsWire.udpSafeResponse(request.dnsMessage, answer)))
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: IOException) {
@@ -687,9 +696,7 @@ class DnsVpnService : VpnService() {
         } catch (_: IOException) {
         } finally {
             tunnelScope.cancel()
-            native?.close()
-            if(fullStack===native)fullStack=null
-            if(tunnel!==descriptor)sessionStreams.remove(descriptor)
+            if (tunnel !== descriptor) sessionStreams.remove(descriptor)
             if (scope.isActive && tunnel === descriptor) scope.launch { recoverTunnel(descriptor) }
         }
     }
@@ -726,7 +733,7 @@ class DnsVpnService : VpnService() {
         diagnosisJob = scope.launch {
             val caps = capabilities[underlay] ?: networkManager.getNetworkCapabilities(underlay)
             val online = caps?.let { validated(it) } == true
-            if (online && DnsEndpoint.bootstrap(underlay)) { reconcile(renewResolver = true); return@launch }
+            if (online && DnsEndpoint.bootstrap(this@DnsVpnService, underlay)) { reconcile(renewResolver = true); return@launch }
             val (state, message) = ServerCheck.run(this@DnsVpnService, underlay, online)
             if (!stopping && epoch == networkEpoch.get() && AppState.snapshot.value.status == ProtectionStatus.DEGRADED)
                 AppState.update { it.copy(serverStatus = state, serverMessage = message) }
@@ -811,6 +818,7 @@ class DnsVpnService : VpnService() {
     private suspend fun watchConnection() {
         var consecutiveFailures = 0
         while (scope.isActive) {
+            if (tunnel == null) return
             val interactive = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
             delay(when {
                 AppState.snapshot.value.status != ProtectionStatus.ACTIVE -> if (settling()) 3_000L else 10_000L
@@ -906,7 +914,6 @@ class DnsVpnService : VpnService() {
         }
         AppState.update { it.copy(detail = detail) }
         refreshNotification(detail)
-        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         createChannel()
     }
 

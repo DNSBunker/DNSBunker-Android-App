@@ -1,0 +1,6 @@
+- If a network blocks DNSBunker and hands out fake server addresses, the app now checks them against the server certificate first. Before, DNS could fail for up to 10 minutes after leaving such a network
+- With "Intercept public DNS queries", new connections sometimes hung for several seconds or failed when an app contacted the same server several times in quick succession. This is fixed
+- In this mode, traffic now runs directly in the native part of the app without a detour: less battery use and shorter response times
+- Less background activity while protection is paused, the Wi-Fi is exempt or a sign-in page is open
+- The quick settings tile shows a Wi-Fi sign-in, and a tap turns protection back on
+- Larger answer cache

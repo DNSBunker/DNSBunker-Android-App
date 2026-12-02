@@ -83,6 +83,19 @@ class TcpRegressionTest {
         proxy.handle(client.copy(sequence = 0, acknowledgement = server, flags = DnsTcpPacket.ACK, payload = byteArrayOf(0, 1, 0)))
         assertTrue(parse(sent.last()).flags and DnsTcpPacket.RST != 0)
     }
+    @Test fun `two queries in one segment answer the first instead of resetting`() = runTest {
+        val sent = mutableListOf<ByteArray>(); val asked = mutableListOf<ByteArray>()
+        val proxy = DnsTcpProxy(backgroundScope, { asked.add(it); DnsWire.servfail(it) }, { sent.add(it) })
+        val client = syn(); proxy.handle(client)
+        val ack = client.copy(sequence = 0, acknowledgement = (parse(sent.last()).sequence + 1) and 0xffff_ffffL, flags = DnsTcpPacket.ACK)
+        val first = DnsWire.healthQuery(); val second = DnsWire.healthQuery()
+        proxy.handle(ack.copy(payload = frame(first) + frame(second)))
+        runCurrent()
+        assertEquals(1, asked.size)
+        assertArrayEquals(first, asked.single())
+        assertTrue(sent.none { parse(it).flags and DnsTcpPacket.RST != 0 })
+        assertTrue(sent.any { parse(it).payload.isNotEmpty() })
+    }
     @Test fun `packet parsers reject truncated and deterministic malformed packets without exceptions`() {
         val random = java.util.Random(42)
         repeat(10000) {
