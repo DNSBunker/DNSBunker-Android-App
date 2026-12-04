@@ -1,0 +1,1 @@
+- Behoben: Auf Geräten mit 32-Bit-ARM-Prozessor und Android 8.1 oder älter, etwa vielen Autoradios, beendete sich die App beim Einschalten des Schutzes

@@ -12,7 +12,7 @@ go mod verify >/dev/null
 for target in arm64-v8a armeabi-v7a x86 x86_64; do
   case "$target" in
     arm64-v8a) arch=arm64; cc=aarch64-linux-android21-clang ;;
-    armeabi-v7a) arch=arm; cc=armv7a-linux-androideabi29-clang ;;
+    armeabi-v7a) arch=arm; cc=armv7a-linux-androideabi21-clang ;;
     x86) arch=386; cc=i686-linux-android21-clang ;;
     x86_64) arch=amd64; cc=x86_64-linux-android21-clang ;;
   esac
@@ -21,4 +21,7 @@ for target in arm64-v8a armeabi-v7a x86 x86_64; do
     -ldflags='-s -w -buildid= -extldflags=-Wl,-z,max-page-size=16384' \
     -o "$output_dir/$target/libdnsbunker_quic.so" .
   rm -f "$output_dir/$target/libdnsbunker_quic.h"
+  if "$clang_dir/llvm-readelf" -S -d "$output_dir/$target/libdnsbunker_quic.so" | grep -Eq '\.relr\.dyn|RELR\)'; then
+    echo "$target library uses packed relocations, which crash on Android 8.1 and older" >&2; exit 1
+  fi
 done

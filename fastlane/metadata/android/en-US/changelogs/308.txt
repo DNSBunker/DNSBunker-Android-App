@@ -1,0 +1,1 @@
+- Fixed: on devices with a 32-bit ARM processor and Android 8.1 or older, such as many car radios, the app closed when protection was turned on
