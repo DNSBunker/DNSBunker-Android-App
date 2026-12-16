@@ -578,15 +578,17 @@ class DnsVpnService : VpnService() {
         if (tunnel == null || tunnelNeedsRecovery || tunnelIntercepts!=intercept || (intercept&&tunnelUnderlay!=underlay) || tunnelExcluded!=profile.excludedApps || tunnelBypass!=profile.allowBypass) {
             AppState.update { it.copy(status = ProtectionStatus.STARTING, detail = getString(R.string.tunnel_starting)) }
             try {
+                val dns4 = InetAddress.getByName(DNS_V4)
+                val dns6 = InetAddress.getByName(DNS_V6)
                 val builder = Builder()
                     .setSession(getString(R.string.vpn_session))
                     .setMtu(1500)
-                    .addAddress(TUN_V4, 32)
-                    .addDnsServer(DNS_V4)
-                    .addRoute(DNS_V4, 32)
-                    .addAddress(TUN_V6, 128)
-                    .addDnsServer(DNS_V6)
-                    .addRoute(DNS_V6, 128)
+                    .addAddress(InetAddress.getByName(TUN_V4), 32)
+                    .addDnsServer(dns4)
+                    .addRoute(dns4, 32)
+                    .addAddress(InetAddress.getByName(TUN_V6), 128)
+                    .addDnsServer(dns6)
+                    .addRoute(dns6, 128)
                     .setBlocking(true)
                 if (Build.VERSION.SDK_INT >= 22) builder.setUnderlyingNetworks(underlay?.let { arrayOf(it) } ?: emptyArray())
                 if (profile.allowBypass) builder.allowBypass()
@@ -595,7 +597,7 @@ class DnsVpnService : VpnService() {
                 }
                 if (Build.VERSION.SDK_INT >= 29) builder.setMetered(caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)!=true)
                 if(intercept) {
-                    if(lockdownEnabled) {builder.addRoute("0.0.0.0",0);builder.addRoute("::",0)}
+                    if(lockdownEnabled) {builder.addRoute(InetAddress.getByName("0.0.0.0"), 0);builder.addRoute(InetAddress.getByName("::"), 0)}
                     else RoutePlan.publicRoutes.forEach {builder.addRoute(it.address,it.prefix)}
                 }
                 val newTunnel=builder.establish() ?: throw IOException("VPN consent missing")
