@@ -33,6 +33,31 @@ class FallbackAuditTest {
   }finally{client.close();controller.destroy()}
   assertTrue(quic.closed&&https.closed)
  }
+ @Test fun `a stalled QUIC path races HTTPS before another UDP transport`() {
+  val policy = TransportPolicy()
+  val names = listOf("DoQ · IP", "DoH/3 · SNI", "DoH/2 · IP", "DoH/2 · SNI", "DoT · IP")
+  names.forEachIndexed { index, name -> policy.success(name, (index + 1) * 10L) }
+  assertEquals(listOf(names[0], names[2], names[1], names[3], names[4]), policy.order(names))
+  policy.failure(names[2])
+  assertEquals(names[3], policy.order(names)[1])
+  policy.failure(names[3])
+  assertEquals(names[4], policy.order(names)[1])
+ }
+
+ @Test fun `fast successful DNS answers do not trigger duplicate backup requests`() = runBlocking {
+  val controller=Robolectric.buildService(DnsVpnService::class.java).create()
+  val primary=Fake("DoH/2 · IP"){answer(it)}
+  val backup=Fake("DoT · IP"){answer(it)}
+  val client=DnsClient(controller.get(),null,DnsSettings(),transportOverride=listOf(primary,backup))
+  try {
+   repeat(10) {
+    val q=DnsWire.healthQuery()
+    assertTrue(DnsWire.healthyResponse(q,client.resolve(q,false)))
+   }
+   assertTrue(primary.calls>0)
+   assertEquals(0,backup.calls)
+  }finally{client.close();controller.destroy()}
+ }
  @Test fun `cancellation is never converted into fallback or a failed user query`() = runBlocking {
   val controller=Robolectric.buildService(DnsVpnService::class.java).create()
   val first=Fake("DoH/2 · IP"){throw CancellationException("stop")};val second=Fake("DoT · IP"){answer(it)}

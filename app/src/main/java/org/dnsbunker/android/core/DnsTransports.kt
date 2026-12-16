@@ -313,7 +313,8 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
             add(QuicDnsTransport(backend,1,false));add(QuicDnsTransport(backend,0,false))
         }
         add(DnsOverHttps(sockets,true));add(DnsOverHttps(sockets,false))
-        if (settings.fallbackDoT) { add(DnsOverTls(sockets,true));add(DnsOverTls(sockets,false)) }
+        add(DnsOverTls(sockets, true))
+        add(DnsOverTls(sockets, false))
     }
     private val localZones = DnsPrivacyPolicy.localSuffixes(settings.splitDnsSuffixes, networkSuffixes)
     private val policy = TransportPolicy(memory = TransportMemory.slot(memoryKey))
@@ -428,16 +429,16 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     private suspend fun race(first: String, second: String?, outbound: ByteArray, timeout: Long): Pair<String, DnsExchange> {
         if (closed) throw IOException("DNS client closed")
         val results = Channel<Pair<String, Result<DnsExchange>>>(2)
-        val firstDone = CompletableDeferred<Unit>()
+        val retryImmediately = CompletableDeferred<Boolean>()
         val started = System.nanoTime()
         val hedge = policy.hedgeDelay(first)
         fun run(name: String, wait: Boolean) = scope.launch {
-            if (wait) withTimeoutOrNull(hedge) { firstDone.await() }
+            if (wait && withTimeoutOrNull(hedge) { retryImmediately.await() } == false) return@launch
             val result = try {
                 val transport = transports.first { it.name == name }
                 Result.success(withTimeoutOrNull(timeout) { transport.exchange(outbound) } ?: throw IOException("DNS attempt timed out"))
             } catch (c: CancellationException) { if (!isActive) throw c; Result.failure(c) } catch (e: Exception) { Result.failure(e) }
-            if (name == first && result.exceptionOrNull() !is CancellationException) firstDone.complete(Unit)
+            if (name == first) retryImmediately.complete(result.isFailure && result.exceptionOrNull() !is CancellationException)
             results.trySend(name to result)
         }
         val jobs = listOfNotNull(run(first, false), second?.let { run(it, true) })

@@ -54,10 +54,14 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
-The APK signing certificate has the SHA-256 fingerprint
+**Upgrading from 0.3.8 or earlier** requires a one-time reinstall because the Android signing key changed. Cancel the in-app update, download and verify the new APK first, then note your settings. Uninstalling clears them and interrupts protection. Uninstall the old app, install the new APK, connect and grant VPN access again. Restore your rules and check Android’s always-on VPN and lockdown settings.
+
+Through 0.3.8, the APK certificate SHA-256 fingerprint was `f13a62cbbaded75adbdc7583075b6adfa851cf7badc6dc40aa46969b5eb2ee16`.
+
+Starting with 0.3.9, the APK signing certificate has the SHA-256 fingerprint
 
 ```
-f13a62cbbaded75adbdc7583075b6adfa851cf7badc6dc40aa46969b5eb2ee16
+3219c0298d51f498134faf32b4b43d91400a0d891e44d7e21ad57ec908de2e93
 ```
 
 which can be checked with `apksigner verify --print-certs DNSBunker-<version>.apk`.

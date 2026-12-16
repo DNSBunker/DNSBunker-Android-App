@@ -11,7 +11,6 @@ data class DnsSettings(
     val watchdogEnabled: Boolean = true,
     val ednsPaddingEnabled: Boolean = true,
     val allowLocalPlaintext: Boolean = false,
-    val fallbackDoT: Boolean = true,
     val interceptPublicDns: Boolean = false,
     val updateCheck: Boolean = true,
     val excludedApps: Set<String> = emptySet(),
@@ -50,7 +49,6 @@ class UserSettings(context: Context) {
         watchdogEnabled = prefs.getBoolean("watchdog", true),
         ednsPaddingEnabled = prefs.getBoolean("padding", true),
         allowLocalPlaintext = prefs.getBoolean("local_plaintext", false),
-        fallbackDoT = prefs.getBoolean("dot_fallback", true),
         interceptPublicDns = prefs.getBoolean("intercept_public_dns",false),
         updateCheck = prefs.getBoolean("update_check", true),
         excludedApps = prefs.getStringSet("excluded_apps", emptySet())?.toSet() ?: emptySet(),
@@ -72,7 +70,6 @@ class UserSettings(context: Context) {
             .putBoolean("watchdog", next.watchdogEnabled)
             .putBoolean("padding", next.ednsPaddingEnabled)
             .putBoolean("local_plaintext", next.allowLocalPlaintext)
-            .putBoolean("dot_fallback", next.fallbackDoT)
             .putBoolean("intercept_public_dns",next.interceptPublicDns)
             .putBoolean("update_check", next.updateCheck)
             .putStringSet("excluded_apps", next.excludedApps)

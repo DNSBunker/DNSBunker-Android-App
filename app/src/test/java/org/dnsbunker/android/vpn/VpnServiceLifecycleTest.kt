@@ -17,6 +17,22 @@ import java.io.IOException
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class VpnServiceLifecycleTest {
+    @Test fun `ordinary network updates do not postpone urgent location or portal changes`() {
+        val controller = Robolectric.buildService(DnsVpnService::class.java).create()
+        val service = controller.get()
+        val schedule = service.javaClass.getDeclaredMethod("scheduleNetworkChange", java.lang.Boolean.TYPE).apply { isAccessible = true }
+        val pending = service.javaClass.getDeclaredField("networkChangedJob").apply { isAccessible = true }
+        try {
+            synchronized(service) {
+                schedule.invoke(service, true)
+                val urgent = pending.get(service) as Job
+                schedule.invoke(service, false)
+                assertSame(urgent, pending.get(service))
+                assertTrue(urgent.isActive)
+            }
+        } finally { controller.destroy() }
+    }
+
     @Test fun `service creates foreground channel and destruction clears protection state`() {
         val controller = Robolectric.buildService(DnsVpnService::class.java).create()
         val service = controller.get()

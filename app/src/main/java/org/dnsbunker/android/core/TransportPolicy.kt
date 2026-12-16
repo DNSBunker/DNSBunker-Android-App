@@ -45,7 +45,14 @@ class TransportPolicy(
     private fun quic(name: String) = name.startsWith("DoQ") || name.startsWith("DoH/3")
     @Synchronized fun order(names: List<String>): List<String> {
         val usable = names.filter { canTry(it) && (!quic(it) || state(it).ready) }
-        if (usable.isNotEmpty()) return usable.sortedWith(compareBy<String>({ score(it) }, { staticRank(it) }))
+        if (usable.isNotEmpty()) {
+            val ranked = usable.sortedWith(compareBy<String>({ score(it) }, { staticRank(it) }))
+            if (quic(ranked.first()) && ranked.size > 2 && quic(ranked[1])) {
+                val tcp = ranked.firstOrNull { it.startsWith("DoH/2") } ?: ranked.firstOrNull { !quic(it) }
+                if (tcp != null) return listOf(ranked.first(), tcp) + ranked.drop(1).filterNot { it == tcp }
+            }
+            return ranked
+        }
         return names.filterNot(::quic).sortedBy { state(it).retryAt }.take(2)
     }
     @Synchronized fun hedgeDelay(name: String): Long {

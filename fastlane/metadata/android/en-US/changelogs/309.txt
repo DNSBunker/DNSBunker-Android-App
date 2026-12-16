@@ -1,2 +1,4 @@
+Upgrading from 0.3.8 or earlier requires a new signing key. Cancel the update, download the APK from GitHub and note your settings. Uninstall the old app (clears settings), install the APK and grant VPN access again.
+
 - The app detects the current Wi-Fi network more reliably when you add an exception, including on Samsung tablets.
 - You can now choose “Allow all the time” for location access so Wi-Fi rules work in the background. This permission is optional.

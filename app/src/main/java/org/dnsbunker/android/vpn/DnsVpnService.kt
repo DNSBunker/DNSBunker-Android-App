@@ -146,6 +146,7 @@ class DnsVpnService : VpnService() {
     private val knownDomains = ConcurrentHashMap<Network, String>()
     private var vpnNetwork: Network? = null
     private var networkChangedJob: Job? = null
+    private var fastChangePending = false
     private var wifiCheckJob: Job? = null
     private val resolverRef=AtomicReference<DnsClient?>(null)
     private var resolver:DnsClient?
@@ -395,14 +396,21 @@ class DnsVpnService : VpnService() {
         return START_STICKY
     }
 
+    @Synchronized
     private fun scheduleNetworkChange(fast: Boolean = false) {
         if (stopping) return
         stayAwake()
         lastNetworkChange = SystemClock.elapsedRealtime()
         networkEpoch.incrementAndGet()
+        if (fastChangePending && networkChangedJob?.isActive == true) return
         networkChangedJob?.cancel()
+        fastChangePending = fast
         networkChangedJob = scope.launch {
             delay(if (fast) 250 else 1800)
+            synchronized(this@DnsVpnService) {
+                if (networkChangedJob !== coroutineContext[Job]) return@launch
+                fastChangePending = false
+            }
             reconcile()
         }
     }

@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var settings: UserSettings
     private var pendingWifiAction: String = "exempt"
 
+    private var pendingNetwork: Network? = null
     private val wifiHandler = Handler(Looper.getMainLooper())
     private var wifiLookup: ConnectivityManager.NetworkCallback? = null
 
@@ -63,10 +64,14 @@ class MainActivity : ComponentActivity() {
         refreshVpnIfRunning()
     }
 
+    private val locationSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        refreshAndroidState()
+        continueWifiAction(AppState.snapshot.value.wifiLocationReady)
+    }
+
     private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         refreshAndroidState()
-        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) addCurrentWifi(pendingWifiAction)
-        else Toast.makeText(this, R.string.wifi_unavailable, Toast.LENGTH_LONG).show()
+        continueWifiAction(grants[Manifest.permission.ACCESS_FINE_LOCATION] == true)
     }
 
     private val dnsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -77,6 +82,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         pendingWifiAction = savedInstanceState?.getString("pendingWifiAction") ?: "exempt"
+        @Suppress("DEPRECATION")
+        pendingNetwork = savedInstanceState?.getParcelable<Network>("pendingNetwork")
         settings = UserSettings(this)
         BlockedLog.enabled = settings.current().rememberBlocked
         contentResolver.registerContentObserver(Settings.Global.getUriFor("private_dns_mode"), false, dnsObserver)
@@ -85,7 +92,6 @@ class MainActivity : ComponentActivity() {
             toggleProtection = ::toggleProtection,
             setPadding = { enabled -> change { it.copy(ednsPaddingEnabled = enabled) } },
             setWatchdog = { enabled -> change { it.copy(watchdogEnabled = enabled) } },
-            setDotFallback = { enabled -> change { it.copy(fallbackDoT = enabled) } },
             setSplitDns = { enabled -> change { it.copy(splitDnsEnabled = enabled) } },
             setRouterDns = { enabled -> change { it.copy(allowLocalPlaintext = enabled) } },
             setInterception = { enabled -> change { it.copy(interceptPublicDns = enabled) } },
@@ -154,6 +160,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("pendingWifiAction", pendingWifiAction)
+        outState.putParcelable("pendingNetwork", pendingNetwork)
         super.onSaveInstanceState(outState)
     }
 
@@ -262,15 +269,45 @@ class MainActivity : ComponentActivity() {
         if (status != ProtectionStatus.OFF && status != ProtectionStatus.ERROR) sendVpn(DnsVpnService.ACTION_REFRESH)
     }
 
+    @Suppress("DEPRECATION")
+    private fun currentWifiNetwork(): Network? {
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        return manager.allNetworks.singleOrNull {
+            val caps = manager.getNetworkCapabilities(it) ?: return@singleOrNull false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+    }
+
+    private fun continueWifiAction(allowed: Boolean) {
+        val original = pendingNetwork
+        pendingNetwork = null
+        if (allowed && original != null && original == currentWifiNetwork()) addCurrentWifi(pendingWifiAction)
+        else saveWifi(pendingWifiAction, null)
+    }
+
     private fun addCurrentWifi(action: String) {
+        cancelWifiLookup()
+        val original = currentWifiNetwork() ?: return saveWifi(action, null)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             pendingWifiAction = action
+            pendingNetwork = original
             wifiPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             return
         }
-        cancelWifiLookup()
         if (!LocationManagerCompat.isLocationEnabled(getSystemService(LOCATION_SERVICE) as LocationManager)) {
-            launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+            pendingWifiAction = action
+            pendingNetwork = original
+            Toast.makeText(this, R.string.wifi_needs_location, Toast.LENGTH_LONG).show()
+            try {
+                locationSettings.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                pendingNetwork = null
+                launch(Intent(Settings.ACTION_SETTINGS), Intent(Settings.ACTION_APPLICATION_SETTINGS))
+            } catch (_: SecurityException) {
+                pendingNetwork = null
+            }
             return
         }
         val name = readWifiName()
@@ -279,7 +316,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (Build.VERSION.SDK_INT < 31) {
-            wifiHandler.postDelayed({ saveWifi(action, readWifiName()) }, 1000)
+            wifiHandler.postDelayed({ saveWifi(action, readWifiName()?.takeIf { original == currentWifiNetwork() }) }, 1000)
             return
         }
         val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -291,14 +328,7 @@ class MainActivity : ComponentActivity() {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                 if (wifiLookup !== this) return
                 val ssid = WifiPolicy.normalizeSsid((caps.transportInfo as? WifiInfo)?.ssid) ?: return
-                @Suppress("DEPRECATION")
-                val current = manager.allNetworks.singleOrNull {
-                    val capabilities = manager.getNetworkCapabilities(it) ?: return@singleOrNull false
-                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
-                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                }
-                if (network != current) return
+                if (network != original || network != currentWifiNetwork()) return
                 cancelWifiLookup()
                 saveWifi(action, ssid)
             }
@@ -308,7 +338,7 @@ class MainActivity : ComponentActivity() {
             manager.registerNetworkCallback(request, callback, wifiHandler)
             wifiHandler.postDelayed({
                 cancelWifiLookup()
-                saveWifi(action, readWifiName())
+                saveWifi(action, readWifiName()?.takeIf { original == currentWifiNetwork() })
             }, 2000)
         } catch (_: RuntimeException) {
             cancelWifiLookup()

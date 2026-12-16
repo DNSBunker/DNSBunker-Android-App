@@ -144,7 +144,6 @@ data class ScreenActions(
     val toggleProtection: () -> Unit,
     val setPadding: (Boolean) -> Unit,
     val setWatchdog: (Boolean) -> Unit,
-    val setDotFallback: (Boolean) -> Unit,
     val setSplitDns: (Boolean) -> Unit,
     val setRouterDns: (Boolean) -> Unit,
     val setInterception: (Boolean) -> Unit,
@@ -577,6 +576,8 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
             SwitchRow(stringResource(R.string.captive_auto_title), stringResource(R.string.captive_auto_body), settings.captiveAuto, actions.setCaptiveAuto)
         }
         RowDivider()
+        ExpandableRow(stringResource(R.string.encrypted_only_title), stringResource(R.string.encrypted_only_body))
+        RowDivider()
         LinkRow(stringResource(R.string.fallback_title), fallbackSummary(settings), highlight = settings.fallbackMode == org.dnsbunker.android.core.FallbackMode.SYSTEM) {
             showFallback = true
         }
@@ -646,8 +647,6 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
 
     SectionCard(stringResource(R.string.section_advanced)) {
         SwitchRow(stringResource(R.string.padding_title), stringResource(R.string.padding_body), settings.ednsPaddingEnabled, actions.setPadding)
-        RowDivider()
-        SwitchRow(stringResource(R.string.dot_fallback), stringResource(R.string.dot_fallback_body), settings.fallbackDoT, actions.setDotFallback)
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             RowDivider()
             val ours = status.usesOurPrivateDns()
@@ -661,8 +660,6 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         ExpandableRow(stringResource(R.string.about_title), aboutText())
         RowDivider()
         ExpandableRow(stringResource(R.string.protection_scope), stringResource(R.string.scope_notice))
-        RowDivider()
-        ExpandableRow(stringResource(R.string.encrypted_only_title), stringResource(R.string.encrypted_only_body))
         RowDivider()
         ExpandableRow(stringResource(R.string.privacy_title), stringResource(R.string.privacy_body))
         RowDivider()
