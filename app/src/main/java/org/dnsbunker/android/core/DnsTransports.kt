@@ -91,8 +91,8 @@ object DnsEndpoint {
     internal fun adopt(found: List<InetAddress>, verify: (InetAddress) -> Boolean): Boolean {
         val known = (addresses + fallback).mapNotNull { it.hostAddress }.toSet()
         val usableFound = found.filter(::usable).distinctBy { it.hostAddress }
-        val confirmed = usableFound.filter { it.hostAddress in known } +
-            usableFound.filter { it.hostAddress !in known }.take(4).filter(verify)
+        val (trusted, candidates) = usableFound.partition { it.hostAddress?.let(known::contains) == true }
+        val confirmed = trusted + candidates.take(4).filter(verify)
         if (confirmed.isEmpty()) return false
         val next = select(confirmed + addresses + fallback)
         if (next.map { it.hostAddress } == addresses.map { it.hostAddress }) return false

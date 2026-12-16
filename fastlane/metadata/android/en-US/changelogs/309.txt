@@ -1,0 +1,2 @@
+- The app detects the current Wi-Fi network more reliably when you add an exception, including on Samsung tablets.
+- You can now choose “Allow all the time” for location access so Wi-Fi rules work in the background. This permission is optional.

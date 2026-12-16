@@ -7,8 +7,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.net.VpnService
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
@@ -44,6 +49,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var settings: UserSettings
     private var pendingWifiAction: String = "exempt"
 
+    private val wifiHandler = Handler(Looper.getMainLooper())
+    private var wifiLookup: ConnectivityManager.NetworkCallback? = null
+
     private val vpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) sendVpn(DnsVpnService.ACTION_START)
     }
@@ -68,6 +76,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        pendingWifiAction = savedInstanceState?.getString("pendingWifiAction") ?: "exempt"
         settings = UserSettings(this)
         BlockedLog.enabled = settings.current().rememberBlocked
         contentResolver.registerContentObserver(Settings.Global.getUriFor("private_dns_mode"), false, dnsObserver)
@@ -91,7 +100,12 @@ class MainActivity : ComponentActivity() {
             openPrivateDnsSettings = { launch(Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS)) },
             openCaptivePortal = { launch(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), Intent(Settings.ACTION_WIFI_SETTINGS)) },
             allowBackgroundLocation = {
-                if (Build.VERSION.SDK_INT >= 29) backgroundLocationPermission.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                if (Build.VERSION.SDK_INT >= 30) {
+                    launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
+                        Intent(Settings.ACTION_APPLICATION_SETTINGS))
+                } else if (Build.VERSION.SDK_INT == 29) {
+                    backgroundLocationPermission.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                }
             },
             setAutoUpdate = { enabled -> change { it.copy(updateCheck = enabled) }; if (enabled) checkUpdates(force = true) },
             checkUpdates = { checkUpdates(force = true) },
@@ -128,16 +142,23 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Updater.foreground = true
+        val hadLocation = AppState.snapshot.value.wifiLocationReady
         refreshAndroidState()
         Updater.resumeConfirmation(this)?.let { confirm ->
             try { startActivity(confirm) } catch (_: Exception) { AppState.update { it.copy(updateState = UpdateState.FAILED) } }
         }
         checkUpdates(force = intent?.getBooleanExtra(DnsVpnService.EXTRA_CHECK_UPDATE, false) == true)
         intent?.removeExtra(DnsVpnService.EXTRA_CHECK_UPDATE)
-        if (AppState.snapshot.value.wifiLocationReady || AppState.snapshot.value.status == ProtectionStatus.PAUSED) refreshVpnIfRunning()
+        if (hadLocation || AppState.snapshot.value.wifiLocationReady || AppState.snapshot.value.status == ProtectionStatus.PAUSED) refreshVpnIfRunning()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pendingWifiAction", pendingWifiAction)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onPause() {
+        cancelWifiLookup()
         Updater.foreground = false
         super.onPause()
     }
@@ -247,9 +268,69 @@ class MainActivity : ComponentActivity() {
             wifiPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             return
         }
-        val wifi = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
-        @Suppress("DEPRECATION")
-        val name = AppState.snapshot.value.currentWifi ?: WifiPolicy.normalizeSsid(wifi.connectionInfo?.ssid)
+        cancelWifiLookup()
+        if (!LocationManagerCompat.isLocationEnabled(getSystemService(LOCATION_SERVICE) as LocationManager)) {
+            launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+            return
+        }
+        val name = readWifiName()
+        if (name != null) {
+            saveWifi(action, name)
+            return
+        }
+        if (Build.VERSION.SDK_INT < 31) {
+            wifiHandler.postDelayed({ saveWifi(action, readWifiName()) }, 1000)
+            return
+        }
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        val callback = object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                if (wifiLookup !== this) return
+                val ssid = WifiPolicy.normalizeSsid((caps.transportInfo as? WifiInfo)?.ssid) ?: return
+                @Suppress("DEPRECATION")
+                val current = manager.allNetworks.singleOrNull {
+                    val capabilities = manager.getNetworkCapabilities(it) ?: return@singleOrNull false
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                }
+                if (network != current) return
+                cancelWifiLookup()
+                saveWifi(action, ssid)
+            }
+        }
+        wifiLookup = callback
+        try {
+            manager.registerNetworkCallback(request, callback, wifiHandler)
+            wifiHandler.postDelayed({
+                cancelWifiLookup()
+                saveWifi(action, readWifiName())
+            }, 2000)
+        } catch (_: RuntimeException) {
+            cancelWifiLookup()
+            saveWifi(action, null)
+        }
+    }
+
+    private fun cancelWifiLookup() {
+        wifiHandler.removeCallbacksAndMessages(null)
+        val callback = wifiLookup ?: return
+        wifiLookup = null
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        runCatching { manager.unregisterNetworkCallback(callback) }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readWifiName(): String? = runCatching {
+        val wifi = applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager
+        WifiPolicy.normalizeSsid(wifi?.connectionInfo?.ssid)
+    }.getOrNull()
+
+    private fun saveWifi(action: String, name: String?) {
         if (name == null) {
             Toast.makeText(this, R.string.wifi_unavailable, Toast.LENGTH_LONG).show()
             return

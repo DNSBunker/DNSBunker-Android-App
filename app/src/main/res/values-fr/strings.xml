@@ -69,7 +69,7 @@
     <string name="connection_restored">DNSBunker est de nouveau joignable.</string>
     <string name="watchdog_failed">Échec de la vérification. Tentative de rétablissement.</string>
     <string name="off_detail">Bloque les publicités, les traqueurs et les sites dangereux dans toutes tes apps, sans détourner ton trafic internet.</string>
-    <string name="wifi_unavailable">Wi-Fi non identifié. Connectez-vous au Wi-Fi et autorisez la localisation si nécessaire.</string>
+    <string name="wifi_unavailable">Réseau non identifié. Connectez-vous au Wi-Fi, activez la localisation et autorisez DNSBunker à accéder à votre position précise.</string>
     <string name="impact_title">Votre protection en chiffres</string>
     <string name="impact_caption">Bloqué pour toi par DNSBunker</string>
     <string name="impact_empty">Rien n’a encore été bloqué. Dès que des apps essaieront de charger des publicités ou des traqueurs, tu le verras ici.</string>
@@ -141,14 +141,16 @@
     <string name="close">Fermer</string>
     <string name="protocol">Protocole</string>
     <string name="current_wifi">Wi-Fi actuel : %1$s</string>
-    <string name="wifi_needs_location">Les exceptions Wi-Fi nécessitent l’autorisation de localisation et la localisation activée. Sinon, Android masque le nom du réseau.</string>
+    <string name="wifi_needs_location">Android masque le nom du réseau Wi-Fi si la localisation est désactivée ou si DNSBunker ne peut pas accéder à votre position précise. Vérifiez Autorisations → Localisation dans les paramètres de l’application.</string>
     <string name="wifi_lockdown_paused">Les exceptions sont suspendues tant que l’option Android « Bloquer les connexions sans VPN » est activée.</string>
     <string name="always_on_title">VPN permanent</string>
     <string name="always_on_body">La protection redémarre automatiquement après les mises à jour et les redémarrages. Pour plus de fiabilité, choisis DNSBunker comme VPN permanent dans Android.</string>
     <string name="warning_channel">Alertes</string>
     <string name="revoked_title">La protection DNS a été désactivée</string>
     <string name="revoked_body">Un autre VPN ou Android a arrêté DNSBunker. Touche pour réactiver la protection.</string>
-    <string name="bg_location_hint">Les exceptions ne s’appliquent juste après un redémarrage que si Android autorise l’accès à la position « tout le temps ». Sinon, elles fonctionnent dès que tu ouvres l’application.</string>
+    <string name="bg_location_hint">Sans accès en arrière-plan, Android peut masquer le nom du réseau Wi-Fi après la fermeture de l’application ou un redémarrage. Pour que les règles Wi-Fi restent actives, choisissez « Toujours autoriser » dans Localisation. Ce choix est facultatif.</string>
+    <string name="bg_location_title">Reconnaître le Wi-Fi en arrière-plan ?</string>
+    <string name="bg_location_later">Pas maintenant</string>
     <string name="bg_location_action">Toujours autoriser la position</string>
     <string name="update_auto_title">Mises à jour automatiques</string>
     <string name="update_auto_body">Vérifie une fois par jour sur GitHub si une nouvelle version existe. GitHub voit alors ton adresse IP.</string>

@@ -69,7 +69,7 @@
     <string name="connection_restored">DNSBunker is reachable again.</string>
     <string name="watchdog_failed">Connection check failed. Attempting recovery.</string>
     <string name="off_detail">Blocks ads, trackers and dangerous sites in all your apps, without rerouting your internet traffic.</string>
-    <string name="wifi_unavailable">Wi-Fi not identified. Connect to Wi-Fi and allow location access if needed.</string>
+    <string name="wifi_unavailable">Wi-Fi not identified. Connect to Wi-Fi, turn on Location and allow precise location for DNSBunker.</string>
     <string name="impact_title">Your protection in numbers</string>
     <string name="impact_caption">Blocked for you by DNSBunker</string>
     <string name="impact_empty">Nothing blocked yet. As soon as apps try to load ads or trackers, you will see it here.</string>
@@ -141,14 +141,16 @@
     <string name="close">Close</string>
     <string name="protocol">Protocol</string>
     <string name="current_wifi">Current Wi-Fi: %1$s</string>
-    <string name="wifi_needs_location">Wi-Fi exceptions need the location permission and location turned on. Otherwise Android hides the network name.</string>
+    <string name="wifi_needs_location">Android hides the Wi-Fi name unless Location is on and DNSBunker has precise location access. Check Permissions → Location in the app settings.</string>
     <string name="wifi_lockdown_paused">Exceptions are paused while Android’s “Block connections without VPN” is on.</string>
     <string name="always_on_title">Always-on VPN</string>
     <string name="always_on_body">Protection restarts automatically after updates and restarts. For even more reliability, select DNSBunker as always-on VPN in Android.</string>
     <string name="warning_channel">Warnings</string>
     <string name="revoked_title">DNS protection was turned off</string>
     <string name="revoked_body">Another VPN or Android ended DNSBunker. Tap to turn protection back on.</string>
-    <string name="bg_location_hint">Exceptions apply right after a restart only if Android allows location access “all the time”. Otherwise they start working once you open the app.</string>
+    <string name="bg_location_hint">Without background access, Android may hide the Wi-Fi name when the app is closed or after a restart. To keep Wi-Fi rules working, choose “Allow all the time” under Location. This is optional.</string>
+    <string name="bg_location_title">Recognize Wi-Fi in the background?</string>
+    <string name="bg_location_later">Not now</string>
     <string name="bg_location_action">Allow location all the time</string>
     <string name="update_auto_title">Automatic updates</string>
     <string name="update_auto_body">Checks GitHub once a day for a new version. GitHub sees your IP address for this.</string>

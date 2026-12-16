@@ -315,16 +315,7 @@ private fun StatusHero(status: RuntimeSnapshot, onConnect: () -> Unit, onPause: 
         else -> Amber
     }
     val color by animateColorAsState(target, label = "status")
-    val title = stringResource(when (status.status) {
-        ProtectionStatus.ACTIVE -> R.string.status_active
-        ProtectionStatus.OFF -> R.string.status_off
-        ProtectionStatus.STARTING -> R.string.status_starting
-        ProtectionStatus.WIFI_EXEMPT -> R.string.status_exempt
-        ProtectionStatus.PAUSED -> R.string.status_paused
-        ProtectionStatus.PORTAL -> R.string.status_portal
-        ProtectionStatus.DEGRADED -> R.string.status_degraded
-        ProtectionStatus.ERROR -> R.string.status_error
-    })
+    val title = protectionTitle(status.status)
     val detail = if (status.status == ProtectionStatus.OFF || status.detail.isBlank()) stringResource(R.string.off_detail) else status.detail
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
@@ -543,9 +534,29 @@ private fun ActivityChart(status: RuntimeSnapshot) {
 }
 
 @Composable
+private fun protectionTitle(status: ProtectionStatus) = stringResource(when (status) {
+    ProtectionStatus.ACTIVE -> R.string.status_active
+    ProtectionStatus.OFF -> R.string.status_off
+    ProtectionStatus.STARTING -> R.string.status_starting
+    ProtectionStatus.WIFI_EXEMPT -> R.string.status_exempt
+    ProtectionStatus.PAUSED -> R.string.status_paused
+    ProtectionStatus.PORTAL -> R.string.status_portal
+    ProtectionStatus.DEGRADED -> R.string.status_degraded
+    ProtectionStatus.ERROR -> R.string.status_error
+})
+
+@Composable
 private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions: ScreenActions) {
     var confirmInterception by remember { mutableStateOf(false) }
     var confirmWifi by remember { mutableStateOf(false) }
+    val hasWifiRules = settings.exemptSsids.isNotEmpty() || settings.trustedLocalDnsSsids.isNotEmpty()
+    val offerBackgroundLocation = hasWifiRules && status.wifiLocationReady && !status.backgroundLocation
+    var hadWifiRules by rememberSaveable { mutableStateOf(hasWifiRules) }
+    var showLocationOffer by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(hasWifiRules) {
+        if (hasWifiRules != hadWifiRules) showLocationOffer = offerBackgroundLocation
+        hadWifiRules = hasWifiRules
+    }
     var confirmRouter by remember { mutableStateOf(false) }
     var confirmBattery by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
@@ -583,13 +594,13 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     SectionCard(stringResource(R.string.section_wifi)) {
         TextRow(stringResource(R.string.wifi_exceptions), stringResource(R.string.wifi_exceptions_body))
         status.currentWifi?.let { name ->
-            val state = stringResource(if (status.status == ProtectionStatus.WIFI_EXEMPT) R.string.status_exempt else R.string.status_active)
+            val state = protectionTitle(status.status)
             Hint(stringResource(R.string.current_wifi, name) + " · " + state, MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(6.dp))
         }
         if (!status.wifiLocationReady) { Hint(stringResource(R.string.wifi_needs_location), warning()); Spacer(Modifier.height(6.dp)) }
         if (status.lockdown) { Hint(stringResource(R.string.wifi_lockdown_paused), warning()); Spacer(Modifier.height(6.dp)) }
-        if (status.wifiLocationReady && !status.backgroundLocation && (settings.exemptSsids.isNotEmpty() || settings.trustedLocalDnsSsids.isNotEmpty())) {
+        if (offerBackgroundLocation) {
             Hint(stringResource(R.string.bg_location_hint))
             TextButton(onClick = actions.allowBackgroundLocation) { Text(stringResource(R.string.bg_location_action)) }
         }
@@ -679,6 +690,20 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         text = { Text(stringResource(R.string.strict_body) + "\n\n" + stringResource(R.string.strict_privacy)) },
         confirmButton = { TextButton(onClick = { confirmInterception = false; actions.setInterception(true) }) { Text(stringResource(R.string.activate_confirm)) } },
         dismissButton = { TextButton(onClick = { confirmInterception = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+    if (showLocationOffer && offerBackgroundLocation) AlertDialog(
+        onDismissRequest = { showLocationOffer = false },
+        title = { Text(stringResource(R.string.bg_location_title)) },
+        text = { Text(stringResource(R.string.bg_location_hint)) },
+        confirmButton = {
+            TextButton(onClick = {
+                showLocationOffer = false
+                actions.allowBackgroundLocation()
+            }) { Text(stringResource(R.string.bg_location_action)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { showLocationOffer = false }) { Text(stringResource(R.string.bg_location_later)) }
+        },
     )
     if (confirmWifi) AlertDialog(
         onDismissRequest = { confirmWifi = false },

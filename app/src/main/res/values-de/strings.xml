@@ -69,7 +69,7 @@
     <string name="connection_restored">DNSBunker ist wieder erreichbar.</string>
     <string name="watchdog_failed">Verbindungsprüfung fehlgeschlagen. Wiederherstellung wird versucht.</string>
     <string name="off_detail">Blockiert Werbung, Tracker und gefährliche Seiten in all deinen Apps, ohne deinen Internetverkehr umzuleiten.</string>
-    <string name="wifi_unavailable">WLAN nicht erkannt. Verbinde dich mit WLAN und erlaube bei Bedarf den Standortzugriff.</string>
+    <string name="wifi_unavailable">WLAN nicht erkannt. Verbinde dich mit dem WLAN, aktiviere den Standort und erlaube DNSBunker den genauen Standortzugriff.</string>
     <string name="impact_title">Dein Schutz in Zahlen</string>
     <string name="impact_caption">Von DNSBunker für dich geblockt</string>
     <string name="impact_empty">Noch nichts blockiert. Sobald Apps Werbung oder Tracker laden wollen, siehst du es hier.</string>
@@ -141,14 +141,16 @@
     <string name="close">Schließen</string>
     <string name="protocol">Protokoll</string>
     <string name="current_wifi">Aktuelles WLAN: %1$s</string>
-    <string name="wifi_needs_location">WLAN-Ausnahmen brauchen die Standortberechtigung und eingeschalteten Standort. Sonst verbirgt Android den Netzwerknamen.</string>
+    <string name="wifi_needs_location">Android zeigt den WLAN-Namen nur an, wenn der Standort aktiviert ist und DNSBunker auf den genauen Standort zugreifen darf. Prüfe in den App-Einstellungen „Berechtigungen → Standort“.</string>
     <string name="wifi_lockdown_paused">Ausnahmen sind pausiert, solange Androids „Verbindungen ohne VPN blockieren“ aktiv ist.</string>
     <string name="always_on_title">Always-on-VPN</string>
     <string name="always_on_body">Der Schutz startet nach Updates und Neustarts automatisch wieder. Noch zuverlässiger: DNSBunker in Android als dauerhaft aktives VPN auswählen.</string>
     <string name="warning_channel">Warnungen</string>
     <string name="revoked_title">DNS-Schutz wurde ausgeschaltet</string>
     <string name="revoked_body">Ein anderes VPN oder Android hat DNSBunker beendet. Tippe, um den Schutz wieder einzuschalten.</string>
-    <string name="bg_location_hint">Direkt nach einem Neustart greifen Ausnahmen nur, wenn Android den Standortzugriff „immer“ erlaubt. Sonst wirken sie, sobald du die App öffnest.</string>
+    <string name="bg_location_hint">Ohne Hintergrundzugriff kann Android den WLAN-Namen bei geschlossener App oder nach einem Neustart verbergen. Damit WLAN-Regeln weiter greifen, wähle unter „Standort“ die Option „Immer zulassen“. Das ist freiwillig.</string>
+    <string name="bg_location_title">WLAN im Hintergrund erkennen?</string>
+    <string name="bg_location_later">Jetzt nicht</string>
     <string name="bg_location_action">Standort immer erlauben</string>
     <string name="update_auto_title">Automatische Updates</string>
     <string name="update_auto_body">Prüft einmal täglich bei GitHub, ob es eine neue Version gibt. GitHub sieht dabei deine IP-Adresse.</string>

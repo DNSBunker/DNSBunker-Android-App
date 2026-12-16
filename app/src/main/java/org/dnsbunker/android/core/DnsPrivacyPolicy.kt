@@ -41,8 +41,9 @@ object DnsPrivacyPolicy {
 }
 
 object WifiPolicy {
-    fun normalizeSsid(raw: String?): String? = raw?.trim('"')?.takeUnless {
-        it.isBlank() || it.equals("<unknown ssid>", ignoreCase = true) || it == "0x"
+    fun normalizeSsid(raw: String?): String? = raw?.removeSurrounding("\"")?.takeUnless {
+        it.isBlank() || it.startsWith('"') || it.endsWith('"') ||
+            it.trim().equals("<unknown ssid>", ignoreCase = true) || it.trim().equals("0x", ignoreCase = true)
     }
     fun exempt(ssid: String?, configured: Set<String>, lockdown: Boolean): Boolean =
         !lockdown && normalizeSsid(ssid)?.let { it in configured } == true

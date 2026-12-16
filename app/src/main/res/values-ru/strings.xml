@@ -69,7 +69,7 @@
     <string name="connection_restored">DNSBunker снова доступен.</string>
     <string name="watchdog_failed">Проверка соединения не удалась. Попытка восстановления.</string>
     <string name="off_detail">Блокирует рекламу, трекеры и опасные сайты во всех ваших приложениях, не перенаправляя интернет-трафик.</string>
-    <string name="wifi_unavailable">Сеть Wi-Fi не определена. Подключитесь к Wi-Fi и при необходимости разрешите доступ к местоположению.</string>
+    <string name="wifi_unavailable">Сеть не распознана. Подключитесь к Wi-Fi, включите геолокацию и разрешите DNSBunker доступ к точному местоположению.</string>
     <string name="impact_title">Ваша защита в цифрах</string>
     <string name="impact_caption">Заблокировано для вас DNSBunker</string>
     <string name="impact_empty">Пока ничего не заблокировано. Как только приложения попытаются загрузить рекламу или трекеры, вы увидите это здесь.</string>
@@ -141,14 +141,16 @@
     <string name="close">Закрыть</string>
     <string name="protocol">Протокол</string>
     <string name="current_wifi">Текущая сеть Wi-Fi: %1$s</string>
-    <string name="wifi_needs_location">Для исключений Wi-Fi нужны разрешение на доступ к местоположению и включённая геолокация. Иначе Android скрывает имя сети.</string>
+    <string name="wifi_needs_location">Android скрывает имя сети Wi-Fi, если геолокация отключена или у DNSBunker нет доступа к точному местоположению. Проверьте раздел «Разрешения → Местоположение» в настройках приложения.</string>
     <string name="wifi_lockdown_paused">Исключения приостановлены, пока в Android включена функция «Блокировать соединения без VPN».</string>
     <string name="always_on_title">Постоянный VPN</string>
     <string name="always_on_body">Защита автоматически включается после обновлений и перезагрузок. Для большей надёжности выберите DNSBunker постоянным VPN в настройках Android.</string>
     <string name="warning_channel">Предупреждения</string>
     <string name="revoked_title">Защита DNS отключена</string>
     <string name="revoked_body">Другой VPN или Android остановил DNSBunker. Нажмите, чтобы снова включить защиту.</string>
-    <string name="bg_location_hint">Сразу после перезагрузки исключения работают, только если Android разрешает доступ к местоположению «всегда». Иначе они начинают действовать, когда вы откроете приложение.</string>
+    <string name="bg_location_hint">Без фонового доступа Android может скрыть имя сети Wi-Fi после закрытия приложения или перезагрузки. Чтобы правила Wi-Fi продолжали действовать, выберите «Разрешить в любом режиме» в разделе «Местоположение». Это необязательно.</string>
+    <string name="bg_location_title">Распознавать сети Wi-Fi в фоновом режиме?</string>
+    <string name="bg_location_later">Не сейчас</string>
     <string name="bg_location_action">Всегда разрешать доступ к местоположению</string>
     <string name="update_auto_title">Автообновления</string>
     <string name="update_auto_body">Раз в день проверяет на GitHub, есть ли новая версия. GitHub при этом видит ваш IP-адрес.</string>

@@ -6,7 +6,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.LocationManager
@@ -143,6 +146,7 @@ class DnsVpnService : VpnService() {
     private val knownDomains = ConcurrentHashMap<Network, String>()
     private var vpnNetwork: Network? = null
     private var networkChangedJob: Job? = null
+    private var wifiCheckJob: Job? = null
     private val resolverRef=AtomicReference<DnsClient?>(null)
     private var resolver:DnsClient?
         get()=resolverRef.get()
@@ -153,7 +157,14 @@ class DnsVpnService : VpnService() {
     }
     @Volatile private var activeNetwork: Network? = null
 
-    private val knownSsid = ConcurrentHashMap<Network, String>()
+    private val locationReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (stopping || intent.action != LocationManager.MODE_CHANGED_ACTION) return
+            enterForeground(notificationText ?: getString(R.string.preparing), refresh = false)
+            refreshNetworkCallback()
+            scheduleNetworkChange(fast = true)
+        }
+    }
     @Volatile private var locationForeground = false
 
     private fun domainsChanged(network: Network, properties: android.net.LinkProperties) {
@@ -164,17 +175,26 @@ class DnsVpnService : VpnService() {
     private fun underlayLost(network: Network) {
         knownDomains.remove(network)
         capabilities.remove(network)
-        knownSsid.remove(network)
         portalSince.remove(network)
         invalidateResolver(network)
         scheduleNetworkChange(fast = network == portalNetwork)
     }
     private fun underlayChanged(network: Network, caps: NetworkCapabilities) {
-        val before = knownSsid[network]
         val old = capabilities.put(network, caps)
-        val after = rememberSsid(network, caps)
+        val wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        val name = if (wifi) callbackSsid(caps) else null
         val portalChanged = captive(caps) != (old?.let(::captive) ?: false)
-        if (old == null || meaningfulChange(old, caps) || before != after) scheduleNetworkChange(fast = portalChanged)
+        if (old == null || meaningfulChange(old, caps) ||
+            old.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != wifi || callbackSsid(old) != name) {
+            scheduleNetworkChange(fast = portalChanged)
+        } else if (wifi && name == null && network == activeNetwork) {
+            if (wifiCheckJob?.isActive == true) return
+            wifiCheckJob = scope.launch {
+                delay(250)
+                val current = ssid(network)
+                if (network == activeNetwork && current != AppState.snapshot.value.currentWifi) scheduleNetworkChange()
+            }
+        }
     }
     private fun newNetworkCallback(): ConnectivityManager.NetworkCallback =
         if (Build.VERSION.SDK_INT >= 31) {
@@ -275,6 +295,7 @@ class DnsVpnService : VpnService() {
 
     private fun refreshNetworkCallback() {
         try { networkManager.unregisterNetworkCallback(networkCallback) } catch (_: Exception) { }
+        capabilities.clear()
         networkCallback = newNetworkCallback()
         try { networkManager.registerNetworkCallback(underlayRequest, networkCallback) } catch (_: SecurityException) { }
     }
@@ -282,6 +303,12 @@ class DnsVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         DnsEndpoint.init(this)
+        val locationFilter = IntentFilter(LocationManager.MODE_CHANGED_ACTION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(locationReceiver, locationFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(locationReceiver, locationFilter)
+        }
         createChannel()
         enterForeground(getString(R.string.preparing), refresh = false)
         scope.launch { AppState.snapshot.map { it.status }.distinctUntilChanged().collect { TileRefresher.refresh(this@DnsVpnService) } }
@@ -340,7 +367,7 @@ class DnsVpnService : VpnService() {
                 return START_NOT_STICKY
             }
             ACTION_PAUSE -> {
-                val minutes = intent?.getIntExtra(EXTRA_MINUTES, 15)?.coerceIn(1, 240) ?: 15
+                val minutes = intent.getIntExtra(EXTRA_MINUTES, 15).coerceIn(1, 240)
                 if (!lockdownEnabled) {
                     val until = System.currentTimeMillis() + minutes * 60_000L
                     settings.setPausedUntil(until)
@@ -355,7 +382,7 @@ class DnsVpnService : VpnService() {
                 scope.launch { reconcile() }
             }
             ACTION_TEST_FALLBACK -> {
-                val specs = intent?.getStringArrayExtra(EXTRA_SERVERS).orEmpty().take(org.dnsbunker.android.core.FallbackServer.LIMIT)
+                val specs = intent.getStringArrayExtra(EXTRA_SERVERS).orEmpty().take(org.dnsbunker.android.core.FallbackServer.LIMIT)
                 scope.launch { testFallback(specs) }
             }
             ACTION_DIAGNOSTICS -> scope.launch {
@@ -415,13 +442,21 @@ class DnsVpnService : VpnService() {
         }
     }
 
-    private fun rememberSsid(network: Network, caps: NetworkCapabilities): String? {
-        if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return null
-        val info = if (Build.VERSION.SDK_INT >= 31) caps.transportInfo as? WifiInfo
-            else @Suppress("DEPRECATION") (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager).connectionInfo
-        WifiPolicy.normalizeSsid(info?.ssid)?.let { knownSsid[network] = it }
-        return knownSsid[network]
-    }
+    private fun callbackSsid(caps: NetworkCapabilities): String? =
+        if (Build.VERSION.SDK_INT >= 31) WifiPolicy.normalizeSsid((caps.transportInfo as? WifiInfo)?.ssid)
+        else null
+
+    @Suppress("DEPRECATION")
+    private fun fallbackSsid(network: Network): String? = runCatching {
+        val wifi = applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager
+        val name = WifiPolicy.normalizeSsid(wifi?.connectionInfo?.ssid) ?: return@runCatching null
+        val onlyWifi = networkManager.allNetworks.singleOrNull { candidate ->
+            val caps = networkManager.getNetworkCapabilities(candidate)
+            caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        }
+        name.takeIf { onlyWifi == network }
+    }.getOrNull()
 
     private fun validated(caps: NetworkCapabilities): Boolean =
         if (Build.VERSION.SDK_INT >= 23) caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
@@ -459,11 +494,9 @@ class DnsVpnService : VpnService() {
 
     private fun ssid(network: Network?): String? {
         if (network == null) return null
-        val locationGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!locationGranted) return null
-        val caps = capabilities[network] ?: networkManager.getNetworkCapabilities(network) ?: return knownSsid[network]
-        return rememberSsid(network, caps)
+        val caps = capabilities[network] ?: networkManager.getNetworkCapabilities(network) ?: return null
+        if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || !hasLocationAccess()) return null
+        return callbackSsid(caps) ?: fallbackSsid(network)
     }
 
     private suspend fun reconcile(renewResolver: Boolean = false): Unit = reconcileMutex.withLock {
@@ -941,6 +974,7 @@ class DnsVpnService : VpnService() {
         allowSleep()
         resolver = null
         healthJob?.cancel()
+        unregisterReceiver(locationReceiver)
         try { networkManager.unregisterNetworkCallback(vpnCallback) } catch (_: Exception) { }
         try { networkManager.unregisterNetworkCallback(networkCallback) } catch (_: Exception) { }
         closeTunnel()

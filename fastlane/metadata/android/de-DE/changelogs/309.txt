@@ -1,0 +1,2 @@
+- Die App erkennt das aktuelle WLAN beim Hinzufügen von Ausnahmen zuverlässiger, auch auf Samsung-Tablets.
+- Damit WLAN-Regeln auch im Hintergrund greifen, kannst du den Standortzugriff auf „Immer zulassen“ stellen. Die Freigabe ist freiwillig.
