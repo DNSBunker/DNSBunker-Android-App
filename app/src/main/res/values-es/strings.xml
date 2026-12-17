@@ -64,6 +64,7 @@
     <string name="health_failed">DNSBunker no está disponible. Se aplica tu configuración de respaldo.</string>
     <string name="active_notification">Protección activa: se bloquean anuncios, rastreadores y sitios peligrosos</string>
     <string name="degraded_notification">Conexión DNS limitada</string>
+    <string name="reconnect_now">Volver a conectar ahora</string>
     <string name="connection_restored">DNSBunker vuelve a estar disponible.</string>
     <string name="watchdog_failed">Falló la comprobación. Intentando restablecer la conexión.</string>
     <string name="off_detail">Bloquea anuncios, rastreadores y sitios peligrosos en todas tus apps, sin desviar tu tráfico de internet.</string>
@@ -97,9 +98,7 @@
     <string name="reset_title">¿Borrar las estadísticas de la sesión?</string>
     <string name="reset_body">Se restablecerán los contadores y el gráfico. No se guardan nombres de dominio.</string>
     <string name="session_only">Desde el inicio · solo en este dispositivo</string>
-    <string name="active_detail">La conexión con DNSBunker está cifrada. DNSBunker filtra las consultas que recibe.</string>
-    <string name="flow_device">Dispositivo</string>
-    <string name="flow_internet">Internet</string>
+    <string name="active_detail">DNSBunker cifra las consultas DNS y filtra anuncios, rastreadores y dominios dañinos.</string>
     <string name="strict_title">Interceptar consultas DNS públicas</string>
     <string name="strict_body">Redirige las consultas públicas UDP/TCP del puerto 53 a DNSBunker. El túnel IP local también procesa el tráfico TCP/UDP normal. Las redes locales siguen accesibles directamente. El DoH/DoT propio de otras apps puede eludir el filtro.</string>
     <string name="strict_confirm">¿Activar el modo completo del puerto 53?</string>
@@ -206,6 +205,8 @@
     <string name="blocked_list_switch">Mostrar dominios bloqueados</string>
     <string name="blocked_list_body">Guarda los últimos dominios bloqueados solo en la memoria, para ayudarte a encontrar falsos positivos. La lista se borra al restablecer y al cerrar la app, y nunca sale de tu dispositivo.</string>
     <string name="blocked_list_empty">Nada bloqueado desde que se activó la lista.</string>
+    <string name="blocked_search">Buscar dominios</string>
+    <string name="blocked_no_matches">No hay dominios coincidentes</string>
     <string name="blocked_count">%1$d×</string>
     <string name="blocked_report">Notificar falso positivo</string>
     <string name="blocked_report_body">¿Se bloquea %1$s por error? Listseek muestra en qué lista de HaGeZi está el dominio y te ayuda a notificarlo.</string>
@@ -271,4 +272,10 @@
     <string name="fallback_test_failed">No disponible</string>
     <string name="fallback_test_needs_protection">Activa la protección para probar los servidores.</string>
     <string name="cache_hits">Respondidas desde la caché</string>
+    <string name="live_ready">Listo para consultas DNS</string>
+    <string name="live_answered">Última consulta · respuesta a las %1$s</string>
+    <string name="live_blocked">Última consulta · bloqueada a las %1$s</string>
+    <string name="live_cache">Última consulta · caché a las %1$s</string>
+    <string name="live_failed">Última consulta · error a las %1$s</string>
+    <string name="live_checking">Comprobando la protección</string>
 </resources>

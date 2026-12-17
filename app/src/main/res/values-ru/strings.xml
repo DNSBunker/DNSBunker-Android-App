@@ -64,6 +64,7 @@
     <string name="health_failed">DNSBunker недоступен. Действуют ваши настройки резервного DNS.</string>
     <string name="active_notification">Защита включена: реклама, трекеры и опасные сайты блокируются</string>
     <string name="degraded_notification">Подключение DNS ограничено</string>
+    <string name="reconnect_now">Переподключиться сейчас</string>
     <string name="connection_restored">DNSBunker снова доступен.</string>
     <string name="watchdog_failed">Проверка соединения не удалась. Попытка восстановления.</string>
     <string name="off_detail">Блокирует рекламу, трекеры и опасные сайты во всех ваших приложениях, не перенаправляя интернет-трафик.</string>
@@ -97,9 +98,7 @@
     <string name="reset_title">Очистить статистику текущего сеанса?</string>
     <string name="reset_body">Счётчики и график приложения будут сброшены. Домены не сохраняются.</string>
     <string name="session_only">С запуска приложения · только на устройстве</string>
-    <string name="active_detail">Соединение с DNSBunker зашифровано. DNSBunker фильтрует поступающие запросы.</string>
-    <string name="flow_device">Устройство</string>
-    <string name="flow_internet">Интернет</string>
+    <string name="active_detail">DNSBunker шифрует DNS-запросы и фильтрует рекламу, трекеры и опасные домены.</string>
     <string name="strict_title">Перехватывать публичные DNS-запросы</string>
     <string name="strict_body">Перенаправляет публичные UDP/TCP-запросы на порт 53 в DNSBunker. Локальный IP-туннель также обрабатывает обычный TCP/UDP-трафик. Локальные сети доступны напрямую. Собственный DoH/DoT других приложений может обходить фильтр.</string>
     <string name="strict_confirm">Включить полный режим перехвата порта 53?</string>
@@ -206,6 +205,8 @@
     <string name="blocked_list_switch">Показывать заблокированные домены</string>
     <string name="blocked_list_body">Хранит последние заблокированные домены только в памяти, чтобы помочь найти ложные срабатывания. Список очищается при сбросе и закрытии приложения и никогда не покидает устройство.</string>
     <string name="blocked_list_empty">С момента включения списка ничего не заблокировано.</string>
+    <string name="blocked_search">Поиск доменов</string>
+    <string name="blocked_no_matches">Подходящих доменов нет</string>
     <string name="blocked_count">%1$d×</string>
     <string name="blocked_report">Сообщить о ложном срабатывании</string>
     <string name="blocked_report_body">%1$s блокируется по ошибке? Listseek покажет, в каком списке HaGeZi находится домен, и поможет сообщить об этом.</string>
@@ -272,4 +273,10 @@
     <string name="fallback_test_failed">Недоступен</string>
     <string name="fallback_test_needs_protection">Включите защиту, чтобы проверить серверы.</string>
     <string name="cache_hits">Ответы из кэша</string>
+    <string name="live_ready">Готово к DNS-запросам</string>
+    <string name="live_answered">Последний запрос · ответ в %1$s</string>
+    <string name="live_blocked">Последний запрос · заблокирован в %1$s</string>
+    <string name="live_cache">Последний запрос · из кеша в %1$s</string>
+    <string name="live_failed">Последний запрос · ошибка в %1$s</string>
+    <string name="live_checking">Проверка защиты</string>
 </resources>

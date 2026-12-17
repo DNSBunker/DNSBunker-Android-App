@@ -248,7 +248,7 @@ internal fun PauseDialog(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
 
 @Composable
 internal fun ServerStatusCard(status: RuntimeSnapshot) {
-    if (status.status != ProtectionStatus.DEGRADED || status.captivePortal) return
+    if (status.status != ProtectionStatus.DEGRADED || status.captivePortal || status.checkingDns) return
     val (title, body) = when (status.serverStatus) {
         ServerStatus.NO_INTERNET -> R.string.server_no_internet_title to R.string.server_no_internet_body
         ServerStatus.UNREACHABLE -> R.string.server_unreachable_title to R.string.server_unreachable_body
@@ -304,16 +304,30 @@ internal fun PrivateDnsHelperDialog(openSettings: () -> Unit, onDismiss: () -> U
 @Composable
 internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit) {
     val entries by BlockedLog.entries.collectAsState()
-    var expanded by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<BlockedEntry?>(null) }
+    var selected by remember(enabled, entries.isEmpty()) { mutableStateOf<BlockedEntry?>(null) }
     val context = LocalContext.current
     val timeFormat = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
     BunkerCard {
         Text(stringResource(R.string.blocked_list_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
         SwitchRow(stringResource(R.string.blocked_list_switch), stringResource(R.string.blocked_list_body), enabled, setEnabled)
-        if (enabled) {
-            if (entries.isEmpty()) Hint(stringResource(R.string.blocked_list_empty))
-            for (entry in if (expanded) entries else entries.take(20)) {
+        if (enabled && entries.isEmpty()) Hint(stringResource(R.string.blocked_list_empty))
+        if (enabled && entries.isNotEmpty()) {
+            var query by remember { mutableStateOf("") }
+            var expanded by remember(query) { mutableStateOf(false) }
+            val matches = remember(entries, query) {
+                val term = query.trim().trimEnd('.')
+                if (term.isEmpty()) entries else entries.filter { it.domain.contains(term, ignoreCase = true) }
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text(stringResource(R.string.blocked_search)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (matches.isEmpty()) Hint(stringResource(R.string.blocked_no_matches))
+            for (entry in if (expanded) matches else matches.take(20)) {
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Button) { selected = entry }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -329,12 +343,12 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (entries.size > 20) TextButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) stringResource(R.string.show_less) else stringResource(R.string.show_all, entries.size))
+            if (matches.size > 20) TextButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) stringResource(R.string.show_less) else stringResource(R.string.show_all, matches.size))
             }
         }
     }
-    selected?.let { entry ->
+    selected?.takeIf { choice -> entries.any { it.domain == choice.domain } }?.let { entry ->
         val open = rememberLinkOpener()
         val copied = stringResource(R.string.blocked_copied)
         AlertDialog(

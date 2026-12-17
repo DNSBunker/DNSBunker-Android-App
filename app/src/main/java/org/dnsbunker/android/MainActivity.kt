@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
         contentResolver.registerContentObserver(Settings.Global.getUriFor("private_dns_specifier"), false, dnsObserver)
         val actions = ScreenActions(
             toggleProtection = ::toggleProtection,
+            reconnect = { sendVpn(DnsVpnService.ACTION_RECONNECT) },
             setPadding = { enabled -> change { it.copy(ednsPaddingEnabled = enabled) } },
             setWatchdog = { enabled -> change { it.copy(watchdogEnabled = enabled) } },
             setSplitDns = { enabled -> change { it.copy(splitDnsEnabled = enabled) } },

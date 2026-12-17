@@ -45,7 +45,7 @@ enum class FallbackKind(val label: String, val scheme: String, val defaultPort: 
 }
 
 data class FallbackServer(val kind: FallbackKind, val host: String, val port: Int, val path: String) {
-    val literal: InetAddress? get() = DnsEndpoint.literal(host) ?: localLiteral(host)
+    val literal: InetAddress? = localLiteral(host)
     val spec: String get() {
         val shownHost = if (':' in host) "[$host]" else host
         val shownPort = if (port == kind.defaultPort) "" else ":$port"
@@ -58,9 +58,21 @@ data class FallbackServer(val kind: FallbackKind, val host: String, val port: In
         const val LIMIT = 5
 
         private fun localLiteral(text: String): InetAddress? {
-            if (!text.all { it.isDigit() || it in 'a'..'f' || it == '.' || it == ':' }) return null
-            return runCatching { InetAddress.getByName(text) }.getOrNull()
-                ?.takeUnless { it.isLoopbackAddress || it.isAnyLocalAddress || it.isMulticastAddress }
+            val address = if (':' in text) {
+                if (!text.all { it in '0'..'9' || it in 'a'..'f' || it == '.' || it == ':' }) return null
+                runCatching { InetAddress.getByName(text) }.getOrNull() ?: return null
+            } else {
+                val parts = text.split('.')
+                if (parts.size != 4) return null
+                val bytes = ByteArray(4)
+                for ((i, part) in parts.withIndex()) {
+                    val value = part.toIntOrNull() ?: return null
+                    if (value !in 0..255 || value.toString() != part) return null
+                    bytes[i] = value.toByte()
+                }
+                InetAddress.getByAddress(bytes)
+            }
+            return address.takeUnless { it.isLoopbackAddress || it.isAnyLocalAddress || it.isMulticastAddress }
         }
 
         private fun validHost(host: String): Boolean {
@@ -149,6 +161,7 @@ class FallbackResolver(private val service: VpnService, private val network: Net
                     }
                 }
                 if (!DnsWire.validResponse(query, answer)) throw IOException("Invalid fallback answer")
+                if (closed) throw IOException("Fallback closed")
                 lastServer = server
                 return answer
             } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (e: Exception) { last = e }
@@ -175,7 +188,15 @@ class FallbackResolver(private val service: VpnService, private val network: Net
             var answer: ByteArray? = null
             for (attempt in 0..1) {
                 try {
-                    val socket = dotConnections[server]?.takeUnless { it.isClosed } ?: connectDot(server).also { dotConnections[server] = it }
+                    val socket = dotConnections[server]?.takeUnless { it.isClosed } ?: connectDot(server).also {
+                        synchronized(this@FallbackResolver) {
+                            if (closed) {
+                                it.close()
+                                throw IOException("Fallback closed")
+                            }
+                            dotConnections[server] = it
+                        }
+                    }
                     DataOutputStream(socket.outputStream).apply { writeShort(query.size); write(query); flush() }
                     val input = DataInputStream(socket.inputStream)
                     val n = input.readUnsignedShort()

@@ -3,9 +3,9 @@ package org.dnsbunker.android.core
 import android.net.Network
 import android.os.Build
 import android.net.VpnService
-import org.dnsbunker.android.R
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.*
@@ -319,12 +319,13 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     private val localZones = DnsPrivacyPolicy.localSuffixes(settings.splitDnsSuffixes, networkSuffixes)
     private val policy = TransportPolicy(memory = TransportMemory.slot(memoryKey))
     private val scope = CoroutineScope(SupervisorJob()+Dispatchers.IO)
-    @Volatile private var closed = false
+    private val shutdown = CompletableDeferred<Unit>()
+    private val closed get() = shutdown.isCompleted
     @Volatile var lastTransport = "—"
         private set
     fun startBackgroundProbes() {
         if (closed) return
-        transports.filter { (it.name.startsWith("DoQ") || it.name.startsWith("DoH/3")) && !policy.state(it.name).ready && policy.canTry(it.name) }.forEach { transport ->
+        transports.filter { policy.needsProbe(it.name) }.forEach { transport ->
             scope.launch { probeTransport(transport.name) }
         }
     }
@@ -356,6 +357,7 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         if (DnsPrivacyPolicy.isLocal(DnsWire.firstQuestionName(originalMessage),localZones)) {
             if (!settings.splitDnsEnabled || !allowLocalDns || network == null) throw IOException("Local DNS not permitted")
             val answer = LocalSplitDns(service,network).resolve(originalMessage)
+            if (closed) throw IOException("Network changed")
             if(recordMetrics) AppState.recordQuery((System.nanoTime()-start)/1_000_000,false)
             return answer
         }
@@ -371,6 +373,8 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         val fresh = withTimeoutOrNull(1_800) {
             try { refresh.await() } catch (c: CancellationException) { if (!refresh.isCancelled) throw c; null } catch (_: Exception) { null }
         }
+        currentCoroutineContext().ensureActive()
+        if (closed) throw IOException("Network changed")
         if (fresh != null) return fresh
         if (claim.compareAndSet(false, true)) served(originalMessage, cached)
         return cached.response
@@ -418,9 +422,10 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
             }
             return answer
         }
+        if (closed) throw IOException("Network changed")
         if (clockError && android.provider.Settings.Global.getInt(service.contentResolver, android.provider.Settings.Global.AUTO_TIME, 1) == 0)
             AppState.update { it.copy(clockWrong = true) }
-        if(recordMetrics) AppState.recordFailure(service.getString(R.string.health_failed))
+        if (recordMetrics) AppState.recordDnsFailure()
         if (fallbackConfigured) fallbackUntil = System.nanoTime() + 30_000_000_000L
         if (fallback && !closed) return fallbackDns(originalMessage, start)
         throw IOException("No verified encrypted transport",last)
@@ -449,7 +454,10 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         try {
             val winner = withTimeoutOrNull(timeout + hedge + 1_000) {
                 while (pending > 0) {
-                    val (name, result) = results.receive()
+                    val (name, result) = select<Pair<String, Result<DnsExchange>>> {
+                        shutdown.onAwait { throw IOException("Network changed") }
+                        results.onReceive { it }
+                    }
                     pending--
                     val exchange = result.getOrNull()
                     if (exchange != null) {
@@ -479,6 +487,7 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
             val resolver = customResolver.value
             resolver.resolve(query) to resolver.lastServer?.label
         } else LocalSplitDns(service, net).resolve(query, privateOnly = false) to null
+        if (closed) throw IOException("Network changed")
         AppState.snapshot.value.let { if (!it.fallbackActive || it.fallbackServer != label) AppState.update { s -> s.copy(fallbackActive = true, fallbackServer = label) } }
         AppState.recordQuery((System.nanoTime()-start)/1_000_000,false)
         return answer
@@ -493,5 +502,11 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     suspend fun probe(): Boolean = try {
         val q = DnsWire.healthQuery();DnsWire.healthyResponse(q,resolve(q,false))
     } catch(c: CancellationException) { throw c } catch (_: Exception) { false }
-    override fun close() { closed=true;scope.cancel();for(transport in transports)runCatching { transport.close() };backend?.close();if(customResolver.isInitialized())runCatching { customResolver.value.close() } }
+    override fun close() {
+        if (!shutdown.complete(Unit)) return
+        scope.cancel()
+        for (transport in transports) runCatching { transport.close() }
+        backend?.close()
+        if (customResolver.isInitialized()) runCatching { customResolver.value.close() }
+    }
 }

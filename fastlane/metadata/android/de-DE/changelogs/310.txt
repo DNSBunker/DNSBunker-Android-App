@@ -1,0 +1,7 @@
+Ab 0.3.9 ist ein direktes Update möglich. Bis 0.3.8 wegen des Schlüsselwechsels die APK von GitHub laden, Einstellungen notieren, alte App deinstallieren und APK neu installieren.
+
+- Bei Störungen neu verbinden, ohne den Schutz auszuschalten.
+- Neues Schutzschild, aktuelle DNS-Aktivität und Ersatzserver im Blick.
+- Optionalen Blockierverlauf lokal durchsuchen.
+- Besser lesbare Statistiken bei großer Schrift und auf kleinen Displays.
+- DNS-Cache, Protokollwahl und Netzwechsel verbessert.

@@ -30,9 +30,9 @@ class TransportPolicy(
         store(name, Health(true, 0, 0, measured ?: old.latency, average, old.samples + if (measured == null) 0 else 1, decayed(old) * 0.8, nowMillis()))
     }
     @Synchronized fun slow(name: String, elapsed: Long) {
-        val old = states[name] ?: return
-        if (old.samples == 0) return
-        store(name, old.copy(average = old.average * 0.7 + elapsed * 0.3, failureRate = decayed(old) * 0.8 + 0.1, updatedAt = nowMillis()))
+        val old = states[name] ?: Health()
+        val average = if (old.samples == 0) old.average else old.average * 0.7 + elapsed * 0.3
+        store(name, old.copy(average = average, failureRate = decayed(old) * 0.8 + 0.1, updatedAt = nowMillis()))
     }
     @Synchronized fun failure(name: String) {
         val old = states[name] ?: Health()
@@ -42,6 +42,11 @@ class TransportPolicy(
     }
     @Synchronized fun state(name: String) = states[name] ?: Health()
     @Synchronized fun canTry(name: String) = nowMillis() >= (states[name]?.retryAt ?: 0)
+    @Synchronized fun needsProbe(name: String): Boolean {
+        if (!quic(name) || !canTry(name)) return false
+        val health = state(name)
+        return !health.ready || (health.samples == 0 && nowMillis() - health.updatedAt >= 60_000)
+    }
     private fun quic(name: String) = name.startsWith("DoQ") || name.startsWith("DoH/3")
     @Synchronized fun order(names: List<String>): List<String> {
         val usable = names.filter { canTry(it) && (!quic(it) || state(it).ready) }
@@ -64,8 +69,7 @@ class TransportPolicy(
         val health = state(name)
         return when {
             health.samples > 0 -> health.average + decayed(health) * 600 - if (quic(name)) 5 else 0
-            quic(name) && health.ready -> 0.0
-            else -> 10_000.0 + staticRank(name)
+            else -> 10_000.0 + staticRank(name) + decayed(health) * 600
         }
     }
     private fun staticRank(name: String) = when {

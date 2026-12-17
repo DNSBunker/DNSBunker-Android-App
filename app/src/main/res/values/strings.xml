@@ -64,6 +64,7 @@
     <string name="health_failed">DNSBunker is unreachable. Your fallback settings apply.</string>
     <string name="active_notification">Protection on: ads, trackers and dangerous sites are blocked</string>
     <string name="degraded_notification">DNS connection limited</string>
+    <string name="reconnect_now">Reconnect now</string>
     <string name="connection_restored">DNSBunker is reachable again.</string>
     <string name="watchdog_failed">Connection check failed. Attempting recovery.</string>
     <string name="off_detail">Blocks ads, trackers and dangerous sites in all your apps, without rerouting your internet traffic.</string>
@@ -97,9 +98,7 @@
     <string name="reset_title">Clear local session statistics?</string>
     <string name="reset_body">Counters and the chart in this app will reset. No domain names are stored.</string>
     <string name="session_only">Since app start · only on this device</string>
-    <string name="active_detail">The connection to DNSBunker is encrypted. DNSBunker filters incoming DNS queries.</string>
-    <string name="flow_device">Device</string>
-    <string name="flow_internet">Internet</string>
+    <string name="active_detail">DNSBunker encrypts DNS requests and filters ads, trackers and harmful domains.</string>
     <string name="strict_title">Intercept public DNS queries</string>
     <string name="strict_body">Redirects public UDP/TCP port-53 queries to DNSBunker. The local IP tunnel also handles ordinary TCP/UDP traffic for this. Local networks remain directly reachable. Other apps’ own DoH/DoT can still bypass DNS filtering.</string>
     <string name="strict_confirm">Enable comprehensive port-53 mode?</string>
@@ -206,6 +205,8 @@
     <string name="blocked_list_switch">Show blocked domains</string>
     <string name="blocked_list_body">Keeps the last blocked domains in memory only, to help you find false positives. The list is cleared on reset and when the app closes, and never leaves your device.</string>
     <string name="blocked_list_empty">Nothing blocked since the list was turned on.</string>
+    <string name="blocked_search">Search domains</string>
+    <string name="blocked_no_matches">No matching domains</string>
     <string name="blocked_count">%1$d×</string>
     <string name="blocked_report">Report false positive</string>
     <string name="blocked_report_body">Is %1$s blocked by mistake? Listseek shows which HaGeZi list contains the domain and helps you report it.</string>
@@ -270,4 +271,10 @@
     <string name="fallback_test_failed">Not reachable</string>
     <string name="fallback_test_needs_protection">Turn on protection to test the servers.</string>
     <string name="cache_hits">Answered from cache</string>
+    <string name="live_ready">Ready for DNS queries</string>
+    <string name="live_answered">Last query · answered at %1$s</string>
+    <string name="live_blocked">Last query · blocked at %1$s</string>
+    <string name="live_cache">Last query · cached answer at %1$s</string>
+    <string name="live_failed">Last query · failed at %1$s</string>
+    <string name="live_checking">Checking protection</string>
 </resources>

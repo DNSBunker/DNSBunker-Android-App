@@ -64,6 +64,7 @@
     <string name="health_failed">DNSBunker ist nicht erreichbar. Deine Ausfalleinstellungen gelten.</string>
     <string name="active_notification">Schutz an: Werbung, Tracker und gefährliche Seiten werden blockiert</string>
     <string name="degraded_notification">DNS-Verbindung eingeschränkt</string>
+    <string name="reconnect_now">Jetzt neu verbinden</string>
     <string name="connection_restored">DNSBunker ist wieder erreichbar.</string>
     <string name="watchdog_failed">Verbindungsprüfung fehlgeschlagen. Wiederherstellung wird versucht.</string>
     <string name="off_detail">Blockiert Werbung, Tracker und gefährliche Seiten in all deinen Apps, ohne deinen Internetverkehr umzuleiten.</string>
@@ -97,9 +98,7 @@
     <string name="reset_title">Lokale Sitzungsstatistik löschen?</string>
     <string name="reset_body">Zähler und Diagramm dieser App werden zurückgesetzt. Es werden keine Domainnamen gespeichert.</string>
     <string name="session_only">Seit App-Start · nur auf diesem Gerät</string>
-    <string name="active_detail">Die Verbindung zu DNSBunker ist verschlüsselt. DNSBunker filtert eingehende DNS-Anfragen.</string>
-    <string name="flow_device">Gerät</string>
-    <string name="flow_internet">Internet</string>
+    <string name="active_detail">DNSBunker verschlüsselt DNS-Anfragen und filtert Werbung, Tracker und schädliche Domains.</string>
     <string name="strict_title">Öffentliche DNS-Anfragen abfangen</string>
     <string name="strict_body">Leitet öffentliche UDP-/TCP-Anfragen auf Port 53 zu DNSBunker um. Der lokale IP-Tunnel verarbeitet dafür auch normalen TCP-/UDP-Verkehr. Lokale Netze bleiben direkt erreichbar. Eigenes DoH/DoT anderer Apps kann weiter vorbeilaufen.</string>
     <string name="strict_confirm">Umfassenden Port-53-Modus aktivieren?</string>
@@ -206,6 +205,8 @@
     <string name="blocked_list_switch">Blockierte Domains anzeigen</string>
     <string name="blocked_list_body">Merkt sich die zuletzt blockierten Domains nur im Arbeitsspeicher, damit du Fehlalarme findest. Die Liste wird beim Zurücksetzen und beim Beenden der App gelöscht und verlässt nie dein Gerät.</string>
     <string name="blocked_list_empty">Noch nichts blockiert, seit die Liste eingeschaltet ist.</string>
+    <string name="blocked_search">Domains durchsuchen</string>
+    <string name="blocked_no_matches">Keine passenden Domains</string>
     <string name="blocked_count">%1$d×</string>
     <string name="blocked_report">Fehlalarm melden</string>
     <string name="blocked_report_body">Wird %1$s zu Unrecht blockiert? Listseek zeigt, auf welcher HaGeZi-Liste die Domain steht, und hilft dir beim Melden.</string>
@@ -270,4 +271,10 @@
     <string name="fallback_test_failed">Nicht erreichbar</string>
     <string name="fallback_test_needs_protection">Schalte den Schutz ein, um die Server zu testen.</string>
     <string name="cache_hits">Aus dem Cache beantwortet</string>
+    <string name="live_ready">Bereit für DNS-Anfragen</string>
+    <string name="live_answered">Letzte Anfrage · %1$s beantwortet</string>
+    <string name="live_blocked">Letzte Anfrage · %1$s blockiert</string>
+    <string name="live_cache">Letzte Anfrage · %1$s aus dem Cache</string>
+    <string name="live_failed">Letzte Anfrage · %1$s fehlgeschlagen</string>
+    <string name="live_checking">Schutz wird geprüft</string>
 </resources>

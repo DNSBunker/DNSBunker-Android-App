@@ -1,6 +1,11 @@
 package org.dnsbunker.android.vpn
 
 import android.app.NotificationManager
+import android.net.VpnService
+import java.net.InetAddress
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import android.content.Intent
 import android.os.ParcelFileDescriptor
 import kotlinx.coroutines.*
@@ -13,6 +18,17 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
+
+@Implements(VpnService.Builder::class)
+class LifecycleVpnBuilderShadow {
+    @RealObject lateinit var builder: VpnService.Builder
+
+    @Implementation
+    fun addRoute(address: InetAddress, prefixLength: Int): VpnService.Builder {
+        require(prefixLength in 0..address.address.size * 8)
+        return builder
+    }
+}
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
@@ -80,6 +96,7 @@ class VpnServiceLifecycleTest {
         } finally { controller.destroy() }
     }
 
+    @Config(shadows = [LifecycleVpnBuilderShadow::class])
     @Test fun `start after stop re-arms the service while refresh keeps it stopped`() {
         val controller = Robolectric.buildService(DnsVpnService::class.java).create()
         val service = controller.get()
@@ -94,6 +111,7 @@ class VpnServiceLifecycleTest {
         } finally { controller.destroy() }
     }
 
+    @Config(shadows = [LifecycleVpnBuilderShadow::class])
     @Test fun `explicit start and stop remember whether protection should come back after updates`() {
         val controller = Robolectric.buildService(DnsVpnService::class.java).create()
         val service = controller.get()

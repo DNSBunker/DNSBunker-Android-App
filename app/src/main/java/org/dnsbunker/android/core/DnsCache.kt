@@ -54,8 +54,8 @@ object DnsCache {
         val name = DnsWire.firstQuestionName(query).trimEnd('.').lowercase(Locale.ROOT)
         val type = u16(query, end - 4)
         val klass = u16(query, end - 2)
-        val cd = (query[3].toInt() and 0x10) != 0
-        "$name|$type|$klass|$cd|${doBit(query)}"
+        val queryFlags = u16(query, 2) and 0x0130
+        "$name|$type|$klass|$queryFlags|${doBit(query)}"
     }.getOrNull()
 
     private fun ttlOf(response: ByteArray): Long? = runCatching {
@@ -102,11 +102,12 @@ object DnsCache {
             synchronized(entries) { if (entries[key] === entry) entries.remove(key) }
             return null
         }
-        val adjusted = adjust(entry.response, query, if (fresh) age else -1) ?: return null
+        val ttlLimit = if (fresh) entry.ttl - age else minOf(STALE_TTL, entry.ttl + STALE_SECONDS - age)
+        val adjusted = adjust(entry.response, query, if (fresh) age else -1, ttlLimit) ?: return null
         return Hit(adjusted, fresh, entry.category)
     }
 
-    private fun adjust(cached: ByteArray, query: ByteArray, age: Long): ByteArray? = runCatching {
+    private fun adjust(cached: ByteArray, query: ByteArray, age: Long, ttlLimit: Long): ByteArray? = runCatching {
         val response = cached.copyOf()
         response[0] = query[0]; response[1] = query[1]
         val clientEnd = questionEnd(query)
@@ -119,7 +120,7 @@ object DnsCache {
             require(at + 10 <= response.size)
             if (u16(response, at) != 41) {
                 val old = (u16(response, at + 4).toLong() shl 16) or u16(response, at + 6).toLong()
-                val next = if (age < 0) STALE_TTL else (old - age).coerceAtLeast(0)
+                val next = if (age < 0) ttlLimit else (old - age).coerceIn(0L, ttlLimit)
                 response[at + 4] = (next ushr 24).toByte(); response[at + 5] = (next ushr 16).toByte()
                 response[at + 6] = (next ushr 8).toByte(); response[at + 7] = next.toByte()
             }

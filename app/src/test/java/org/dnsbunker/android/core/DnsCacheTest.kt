@@ -89,6 +89,30 @@ class DnsCacheTest {
         assertNotNull(DnsCache.lookup(query(9, "n${DnsCache.MAX_ENTRIES + 9}.example"), nowMillis = 0))
     }
 
+    @Test fun `cached TTLs respect the remaining fresh and stale windows`() {
+        val q = query(1)
+        DnsCache.store(q, answer(q, 86400), nowMillis = 0)
+        val expiry = DnsCache.MAX_TTL * 1000
+        assertEquals(1L, ttl(DnsCache.lookup(q, expiry - 1000)!!.response))
+        val staleExpiry = expiry + DnsCache.STALE_SECONDS * 1000
+        assertEquals(1L, ttl(DnsCache.lookup(q, staleExpiry - 1000)!!.response))
+        assertNull(DnsCache.lookup(q, staleExpiry))
+    }
+
+    @Test fun `negative cache hits expose the aged SOA minimum`() {
+        val q = query(1)
+        DnsCache.store(q, nxdomain(q, 900, 120), nowMillis = 0)
+        val response = DnsCache.lookup(q, nowMillis = 100_000)!!.response
+        assertEquals(20, java.nio.ByteBuffer.wrap(response, q.size + 6, 4).int)
+    }
+
+    @Test fun `recursion and authenticated data preferences separate cache entries`() {
+        val q = query(1)
+        DnsCache.store(q, answer(q, 300), nowMillis = 0)
+        assertNull(DnsCache.lookup(query(2, flags = 0), nowMillis = 0))
+        assertNull(DnsCache.lookup(query(3, flags = 0x0120), nowMillis = 0))
+    }
+
     @Test fun `cached bytes are copies`() {
         val q = query(1)
         val original = answer(q, 300)

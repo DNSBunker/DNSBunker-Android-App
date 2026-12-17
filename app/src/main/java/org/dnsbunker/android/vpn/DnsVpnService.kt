@@ -42,6 +42,7 @@ import org.dnsbunker.android.core.ProtectionStatus
 import org.dnsbunker.android.core.UserSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -80,6 +81,7 @@ class DnsVpnService : VpnService() {
         const val ACTION_START = "org.dnsbunker.android.START"
         const val ACTION_STOP = "org.dnsbunker.android.STOP"
         const val ACTION_DIAGNOSTICS = "org.dnsbunker.android.DIAGNOSTICS"
+        const val ACTION_RECONNECT = "org.dnsbunker.android.RECONNECT"
         const val ACTION_REFRESH = "org.dnsbunker.android.REFRESH"
         const val ACTION_PAUSE = "org.dnsbunker.android.PAUSE"
         const val ACTION_RESUME = "org.dnsbunker.android.RESUME"
@@ -138,7 +140,7 @@ class DnsVpnService : VpnService() {
     private var tunnelNeedsRecovery = false
     private var recoveryScheduled = false
     private var watchdogJob: Job? = null
-    private var healthJob: Job? = null
+    @Volatile private var healthJob: Job? = null
     private var resolverProfile: org.dnsbunker.android.core.DnsSettings? = null
     private var resolverNetwork: Network? = null
     private var resolverLocal = false
@@ -304,6 +306,7 @@ class DnsVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         DnsEndpoint.init(this)
+        BlockedLog.enabled = settings.current().rememberBlocked
         val locationFilter = IntentFilter(LocationManager.MODE_CHANGED_ACTION)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(locationReceiver, locationFilter, Context.RECEIVER_NOT_EXPORTED)
@@ -327,7 +330,7 @@ class DnsVpnService : VpnService() {
         val action = intent?.action
         if (action != ACTION_STOP) {
             enterForeground(notificationText ?: getString(R.string.preparing))
-            if (action == ACTION_REFRESH || action == ACTION_DIAGNOSTICS || action == ACTION_PAUSE || action == ACTION_RESUME || action == ACTION_TEST_FALLBACK) {
+            if (action == ACTION_RECONNECT || action == ACTION_REFRESH || action == ACTION_DIAGNOSTICS || action == ACTION_PAUSE || action == ACTION_RESUME || action == ACTION_TEST_FALLBACK) {
                 if (stopping) {
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     stopSelf(startId)
@@ -385,6 +388,9 @@ class DnsVpnService : VpnService() {
             ACTION_TEST_FALLBACK -> {
                 val specs = intent.getStringArrayExtra(EXTRA_SERVERS).orEmpty().take(org.dnsbunker.android.core.FallbackServer.LIMIT)
                 scope.launch { testFallback(specs) }
+            }
+            ACTION_RECONNECT -> scope.launch {
+                reconcile(renewResolver = true, manual = true)
             }
             ACTION_DIAGNOSTICS -> scope.launch {
                 reconcile()
@@ -507,8 +513,8 @@ class DnsVpnService : VpnService() {
         return callbackSsid(caps) ?: fallbackSsid(network)
     }
 
-    private suspend fun reconcile(renewResolver: Boolean = false): Unit = reconcileMutex.withLock {
-        if (stopping) return@withLock
+    private suspend fun reconcile(renewResolver: Boolean = false, manual: Boolean = false): Unit = reconcileMutex.withLock {
+        if (stopping || (manual && !AppState.snapshot.value.canReconnect)) return@withLock
         val epoch = networkEpoch.get()
         val underlay = availableUnderlay()
         val profile = settings.current()
@@ -519,7 +525,6 @@ class DnsVpnService : VpnService() {
             captivePortal=captiveNet!=null || caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)==true,
             underlayValidated=caps?.let { validated(it) }==true) }
         activeNetwork = underlay
-        BlockedLog.enabled = profile.rememberBlocked
         val pausedUntil = settings.pausedUntil()
         val paused = !lockdownEnabled && pausedUntil > System.currentTimeMillis()
         if (pausedUntil != 0L && !paused) { settings.setPausedUntil(0); PauseAlarm.cancel(this) }
@@ -639,7 +644,8 @@ class DnsVpnService : VpnService() {
             } }
             resolver=underlay?.let { DnsClient(this,it,profile,allowLocalDns=local,networkSuffixes=suffixes,memoryKey=memoryKey) }
             resolverNetwork=underlay;resolverProfile=profile;resolverLocal=local;resolverSuffixes=suffixes
-            AppState.update { it.copy(protocolHealth=emptyList()) }
+            AppState.update { it.copy(protocolHealth = emptyList(), lastActivity = null, lastActivityMillis = 0, fallbackActive = false, fallbackServer = null,
+                serverStatus = ServerStatus.UNKNOWN, serverMessage = null) }
             resolver?.startBackgroundProbes()
         }
         if (Build.VERSION.SDK_INT >= 22) setUnderlyingNetworks(underlay?.let { arrayOf(it) } ?: emptyArray())
@@ -648,16 +654,22 @@ class DnsVpnService : VpnService() {
             AppState.update { it.copy(status = ProtectionStatus.DEGRADED, detail = getString(R.string.offline_detail), transport = "—", padding = profile.ednsPaddingEnabled) }
             refreshNotification(getString(R.string.offline_notification))
         } else if(changed || AppState.snapshot.value.status != ProtectionStatus.ACTIVE) {
-            AppState.update { it.copy(status = ProtectionStatus.DEGRADED,
-                detail = getString(R.string.health_checking), transport = "—", padding = profile.ednsPaddingEnabled) }
             val client = resolver
-            healthJob=scope.launch {
+            healthJob?.cancel()
+            val probe = scope.launch(start = CoroutineStart.LAZY) {
                 val healthy = client?.probe() == true && TunHealthProbe.check()
                 if (!stopping && epoch == networkEpoch.get() && client === resolver && tunnel != null) {
                     reportHealth(healthy)
                     if (!healthy) restartWatchdog()
                 }
             }
+            healthJob = probe
+            AppState.update { it.copy(status = ProtectionStatus.DEGRADED,
+                checkingDns = true, detail = getString(R.string.health_checking), transport = "—", padding = profile.ednsPaddingEnabled) }
+            probe.invokeOnCompletion {
+                AppState.update { if (healthJob === probe) it.copy(checkingDns = false) else it }
+            }
+            probe.start()
         } else allowSleep()
         if (profile.watchdogEnabled && watchdogJob?.isActive != true) {
             watchdogJob = scope.launch { watchConnection() }
