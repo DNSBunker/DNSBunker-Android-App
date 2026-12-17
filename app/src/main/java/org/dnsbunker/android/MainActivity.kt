@@ -31,6 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import org.dnsbunker.android.core.AppState
+import org.dnsbunker.android.core.AppProxy
+import org.dnsbunker.android.core.PrivateDns
 import org.dnsbunker.android.core.BlockedLog
 import org.dnsbunker.android.core.DnsSettings
 import org.dnsbunker.android.core.ProtectionStatus
@@ -54,7 +56,7 @@ class MainActivity : ComponentActivity() {
     private var wifiLookup: ConnectivityManager.NetworkCallback? = null
 
     private val vpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) sendVpn(DnsVpnService.ACTION_START)
+        if (result.resultCode == Activity.RESULT_OK && !privateDnsConflict()) sendVpn(DnsVpnService.ACTION_START)
     }
 
     private val alwaysOnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -141,6 +143,15 @@ class MainActivity : ComponentActivity() {
             setExcludedApps = { apps -> change { it.copy(excludedApps = apps) } },
             setRememberBlocked = { enabled -> BlockedLog.enabled = enabled; change { it.copy(rememberBlocked = enabled) } },
             setCaptiveAuto = { enabled -> change { it.copy(captiveAuto = enabled) } },
+            setAndroidAuto = { enabled -> change { it.withAndroidAuto(enabled) } },
+            setProxy = { proxy ->
+                change { it.copy(proxy = proxy) }
+            },
+            openOrbot = {
+                val intent = packageManager.getLaunchIntentForPackage(AppProxy.ORBOT_PACKAGE)
+                if (intent != null) launch(intent)
+                else launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://orbot.app/")))
+            },
             setAllowBypass = { enabled -> change { it.copy(allowBypass = enabled) } },
             setFallback = { mode, servers -> change { it.copy(fallbackMode = mode, fallbackServers = servers) } },
             testFallback = { servers ->
@@ -165,7 +176,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Updater.foreground = true
-        val hadLocation = AppState.snapshot.value.wifiLocationReady
         refreshAndroidState()
         if (AppState.snapshot.value.updateState == UpdateState.NEEDS_PERMISSION && Updater.canInstall(this)) {
             AppState.update { if (it.updateState == UpdateState.NEEDS_PERMISSION) it.copy(updateState = UpdateState.AVAILABLE) else it }
@@ -175,7 +185,7 @@ class MainActivity : ComponentActivity() {
         }
         checkUpdates(force = intent?.getBooleanExtra(DnsVpnService.EXTRA_CHECK_UPDATE, false) == true)
         intent?.removeExtra(DnsVpnService.EXTRA_CHECK_UPDATE)
-        if (hadLocation || AppState.snapshot.value.wifiLocationReady || AppState.snapshot.value.status == ProtectionStatus.PAUSED) refreshVpnIfRunning()
+        refreshVpnIfRunning()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -197,14 +207,15 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshAndroidState() {
         val power = getSystemService(POWER_SERVICE) as PowerManager
-        val mode = runCatching { Settings.Global.getString(contentResolver, "private_dns_mode") }.getOrNull()
-        val host = if (mode == "hostname") runCatching { Settings.Global.getString(contentResolver, "private_dns_specifier") }.getOrNull()?.trim()?.lowercase() else null
+        val privateDns = PrivateDns.active(this)
+        val locked = PrivateDns.lockdownSetting(this)
+        val host = if (privateDns) runCatching { Settings.Global.getString(contentResolver, "private_dns_specifier") }.getOrNull()?.trim()?.lowercase() else null
         val location = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
             LocationManagerCompat.isLocationEnabled(getSystemService(LOCATION_SERVICE) as LocationManager)
         val background = Build.VERSION.SDK_INT < 29 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
         AppState.update { it.copy(batteryExempt = Build.VERSION.SDK_INT < 23 || power.isIgnoringBatteryOptimizations(packageName),
-            privateDnsStrict = mode == "hostname", privateDnsHost = host, wifiLocationReady = location, backgroundLocation = background) }
+            lockdown = locked ?: it.lockdown, privateDnsStrict = privateDns, privateDnsHost = host, wifiLocationReady = location, backgroundLocation = background) }
     }
 
     private fun checkUpdates(force: Boolean) {
@@ -257,7 +268,7 @@ class MainActivity : ComponentActivity() {
     }
 
     internal fun openAlwaysOnSettings(requestConsent: Boolean = true) {
-        if (Build.VERSION.SDK_INT < 24) return
+        if (Build.VERSION.SDK_INT < 24 || privateDnsConflict()) return
         try {
             val consent = VpnService.prepare(this)
             when {
@@ -276,7 +287,16 @@ class MainActivity : ComponentActivity() {
         else sendVpn(DnsVpnService.ACTION_STOP)
     }
 
+    private fun privateDnsConflict(): Boolean {
+        if (!PrivateDns.active(this)) return false
+        refreshAndroidState()
+        Toast.makeText(this, R.string.private_dns_body, Toast.LENGTH_LONG).show()
+        launch(Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+        return true
+    }
+
     private fun requestVpn() {
+        if (privateDnsConflict()) return
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -284,6 +304,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun prepareVpn() {
+        if (privateDnsConflict()) return
         try {
             val intent = VpnService.prepare(this)
             if (intent == null) sendVpn(DnsVpnService.ACTION_START) else vpnConsent.launch(intent)

@@ -118,8 +118,8 @@ data class FallbackServer(val kind: FallbackKind, val host: String, val port: In
     }
 }
 
-class FallbackResolver(private val service: VpnService, private val network: Network, private val servers: List<FallbackServer>) : Closeable {
-    private val sockets = ProtectedSockets(service, network)
+class FallbackResolver(private val service: VpnService, private val network: Network, private val servers: List<FallbackServer>, private val proxy: AppProxy? = null) : Closeable {
+    private val sockets = ProtectedSockets(service, network, proxy)
     private val bootstrap = ConcurrentHashMap<String, Pair<Long, List<InetAddress>>>()
     private val dotLocks = ConcurrentHashMap<FallbackServer, Mutex>()
     private val dotConnections = ConcurrentHashMap<FallbackServer, SSLSocket>()
@@ -154,6 +154,7 @@ class FallbackResolver(private val service: VpnService, private val network: Net
 
     private fun addresses(server: FallbackServer): List<InetAddress> {
         server.literal?.let { return listOf(it) }
+        if (proxy != null) return AppProxy.remoteDns.lookup(server.host)
         val now = System.nanoTime()
         bootstrap[server.host]?.takeIf { now - it.first < 300_000_000_000L }?.let { return it.second }
         val found = network.getAllByName(server.host).filter { !it.isLoopbackAddress && !it.isAnyLocalAddress && !it.isMulticastAddress }
@@ -165,6 +166,7 @@ class FallbackResolver(private val service: VpnService, private val network: Net
     suspend fun resolve(query: ByteArray): ByteArray {
         var last: Exception? = null
         for (server in servers) {
+            if (proxy != null && server.kind != FallbackKind.DOH && server.kind != FallbackKind.DOT) continue
             if (closed) throw IOException("Fallback closed")
             try {
                 val answer = withContext(Dispatchers.IO) {

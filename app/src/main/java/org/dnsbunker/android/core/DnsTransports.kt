@@ -120,13 +120,13 @@ object DnsEndpoint {
     fun url(address: InetAddress) = "https://" + if (address is Inet6Address) "[${address.hostAddress}]/dns-query" else "${address.hostAddress}/dns-query"
 }
 
-class ProtectedSockets(private val service: VpnService, private val underlay: Network?) {
-    fun newSocket(localAddress: InetAddress? = null, localPort: Int = 0): Socket = Socket().also { socket ->
+class ProtectedSockets(private val service: VpnService, private val underlay: Network?, val proxy: AppProxy? = null) {
+    fun newSocket(localAddress: InetAddress? = null, localPort: Int = 0): Socket = (proxy?.socket() ?: Socket()).also { socket ->
         try {
             val network = underlay ?: throw IOException("No physical network")
             socket.bind(InetSocketAddress(localAddress, localPort))
             if (!service.protect(socket)) throw IOException("VpnService.protect failed")
-            Compat.bind(network, socket)
+            if (proxy?.endpoint?.address?.isLoopbackAddress != true) Compat.bind(network, socket)
         } catch (error: Exception) { socket.close(); throw error }
     }
     private fun connected(host: InetSocketAddress, local: InetAddress? = null, port: Int = 0): Socket {
@@ -305,8 +305,8 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     networkSuffixes: List<String> = emptyList(),
     private val budgetMillis: Long = 6_000, private val attemptMillis: Long = 3_500) : Closeable {
     val networkHandle:Long?=network?.let(Compat::id)
-    private val sockets = ProtectedSockets(service,network)
-    private val backend = network?.let { QuicBackend(service,it) }
+    private val sockets = ProtectedSockets(service,network,settings.proxy)
+    private val backend = network?.takeIf { settings.proxy == null }?.let { QuicBackend(service,it) }
     private val transports: List<DnsTransport> = transportOverride ?: buildList {
         if (backend != null && NativeQuic.available) {
             add(QuicDnsTransport(backend,1,true));add(QuicDnsTransport(backend,0,true))
@@ -355,7 +355,7 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         require(DnsWire.validQuery(originalMessage)) { "Invalid DNS query" }
         val start = System.nanoTime()
         if (DnsPrivacyPolicy.isLocal(DnsWire.firstQuestionName(originalMessage),localZones)) {
-            if (!settings.splitDnsEnabled || !allowLocalDns || network == null) throw IOException("Local DNS not permitted")
+            if (settings.proxy != null || !settings.splitDnsEnabled || !allowLocalDns || network == null) throw IOException("Local DNS not permitted")
             val answer = LocalSplitDns(service,network).resolve(originalMessage)
             if (closed) throw IOException("Network changed")
             if(recordMetrics) AppState.recordQuery((System.nanoTime()-start)/1_000_000,false)
@@ -386,7 +386,7 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     }
     private suspend fun upstream(originalMessage: ByteArray, start: Long, claim: java.util.concurrent.atomic.AtomicBoolean?, allowFallback: Boolean): ByteArray {
         val recordMetrics = allowFallback || claim != null
-        val fallbackConfigured = network != null && (settings.fallbackMode == FallbackMode.SYSTEM ||
+        val fallbackConfigured = network != null && ((settings.proxy == null && settings.fallbackMode == FallbackMode.SYSTEM) ||
             (settings.fallbackMode == FallbackMode.CUSTOM && customServers.isNotEmpty()))
         val fallback = allowFallback && fallbackConfigured
         if (fallback && System.nanoTime() < fallbackUntil) return fallbackDns(originalMessage, start)
@@ -479,14 +479,15 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         }
     }
     @Volatile private var fallbackUntil = 0L
-    private val customServers = settings.fallbackServers.mapNotNull(FallbackServer::parse)
-    private val customResolver = lazy { FallbackResolver(service, network ?: throw IOException("No network"), customServers) }
+    private val customServers = settings.fallbackServers.mapNotNull(FallbackServer::parse).filter { settings.proxy == null || it.kind == FallbackKind.DOH || it.kind == FallbackKind.DOT }
+    private val customResolver = lazy { FallbackResolver(service, network ?: throw IOException("No network"), customServers, settings.proxy) }
     private suspend fun fallbackDns(query: ByteArray, start: Long): ByteArray {
         val net = network ?: throw IOException("No network")
         val (answer, label) = if (settings.fallbackMode == FallbackMode.CUSTOM) {
             val resolver = customResolver.value
             resolver.resolve(query) to resolver.lastServer?.label
-        } else LocalSplitDns(service, net).resolve(query, privateOnly = false) to null
+        } else if (settings.proxy == null) LocalSplitDns(service, net).resolve(query, privateOnly = false) to null
+        else throw IOException("Direct fallback disabled")
         if (closed) throw IOException("Network changed")
         AppState.snapshot.value.let { if (!it.fallbackActive || it.fallbackServer != label) AppState.update { s -> s.copy(fallbackActive = true, fallbackServer = label) } }
         AppState.recordQuery((System.nanoTime()-start)/1_000_000,false)

@@ -20,6 +20,21 @@ import java.io.IOException
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class RecoveryRegressionTest {
+    @Test fun androidAutoAndOrbotUseOnePersistentExclusionList() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val settings = UserSettings(context)
+        val proxy = AppProxy(AppProxy.Kind.ORBOT, "127.0.0.1", 9050)
+        settings.update { it.copy(excludedApps = setOf("test.app"), proxy = proxy).withAndroidAuto(true) }
+        val restored = UserSettings(context)
+        assertEquals(proxy, restored.proxy())
+        assertEquals(setOf("test.app", ANDROID_AUTO, AppProxy.ORBOT_PACKAGE), restored.current().tunnelExclusions)
+        assertEquals(setOf("test.app", ANDROID_AUTO), restored.current().excludedApps)
+        restored.update { it.copy(proxy = null).withAndroidAuto(false) }
+        assertEquals(setOf("test.app"), settings.current().tunnelExclusions)
+        restored.update { it.copy(excludedApps = setOf(ANDROID_AUTO), allowBypass = false) }
+        assertTrue(ANDROID_AUTO in settings.current().tunnelExclusions)
+    }
+
     private fun answer(q: ByteArray): ByteArray {
         val a = DnsWire.servfail(q).apply { this[3] = 0x80.toByte(); this[7] = 1 }
         return a + byteArrayOf(0xc0.toByte(), 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 93, 184.toByte(), 216.toByte(), 34)

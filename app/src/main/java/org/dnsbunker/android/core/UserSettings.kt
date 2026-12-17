@@ -3,7 +3,10 @@ package org.dnsbunker.android.core
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 
+const val ANDROID_AUTO = "com.google.android.projection.gearhead"
+
 data class DnsSettings(
+    val proxy: AppProxy? = null,
     val exemptSsids: Set<String> = emptySet(),
     val trustedLocalDnsSsids: Set<String> = emptySet(),
     val splitDnsEnabled: Boolean = true,
@@ -19,7 +22,10 @@ data class DnsSettings(
     val allowBypass: Boolean = true,
     val fallbackMode: FallbackMode = FallbackMode.KILLSWITCH,
     val fallbackServers: List<String> = emptyList(),
-)
+) {
+    fun withAndroidAuto(enabled: Boolean) = copy(excludedApps = if (enabled) excludedApps + ANDROID_AUTO else excludedApps - ANDROID_AUTO)
+    val tunnelExclusions: Set<String> get() = if (proxy?.kind == AppProxy.Kind.ORBOT) excludedApps + AppProxy.ORBOT_PACKAGE else excludedApps
+}
 
 class UserSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("dnsbunker_preferences", Context.MODE_PRIVATE)
@@ -42,7 +48,15 @@ class UserSettings(context: Context) {
     fun notifiedUpdate(): String? = prefs.getString("update_notified", null)
     fun setNotifiedUpdate(version: String) { prefs.edit().putString("update_notified", version).apply() }
 
+    fun proxy(): AppProxy? {
+        val value = prefs.getString("proxy", null) ?: return null
+        val parts = value.split('|')
+        val kind = AppProxy.Kind.entries.firstOrNull { it.name == parts.first() } ?: AppProxy.Kind.SOCKS5
+        return AppProxy(kind, parts.getOrNull(1).orEmpty(), parts.getOrNull(2)?.toIntOrNull() ?: 0)
+    }
+
     private fun read() = DnsSettings(
+        proxy = proxy(),
         exemptSsids = prefs.getStringSet("exempt_ssids", emptySet())?.toSet() ?: emptySet(),
         trustedLocalDnsSsids = prefs.getStringSet("trusted_local_ssids", emptySet())?.toSet() ?: emptySet(),
         splitDnsEnabled = prefs.getBoolean("split_dns", true),
@@ -64,6 +78,7 @@ class UserSettings(context: Context) {
     fun update(transform: (DnsSettings) -> DnsSettings) {
         val next = transform(value.value)
         prefs.edit()
+            .putString("proxy", next.proxy?.let { "${it.kind.name}|${it.host}|${it.port}" })
             .putStringSet("exempt_ssids", next.exemptSsids)
             .putStringSet("trusted_local_ssids", next.trustedLocalDnsSsids)
             .putBoolean("split_dns", next.splitDnsEnabled)

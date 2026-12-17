@@ -19,10 +19,10 @@ import java.util.concurrent.TimeUnit
 object ServerCheck {
     const val STATUS_URL = "https://dnsbunker.org/app-status.json"
 
-    suspend fun run(service: VpnService, network: Network, online: Boolean): Pair<ServerStatus, String?> = withContext(Dispatchers.IO) {
+    suspend fun run(service: VpnService, network: Network, online: Boolean, proxy: AppProxy? = null): Pair<ServerStatus, String?> = withContext(Dispatchers.IO) {
         if (!online) return@withContext ServerStatus.NO_INTERNET to null
-        val sockets = ProtectedSockets(service, network)
-        val reachable = DnsEndpoint.addresses.any { address ->
+        val sockets = ProtectedSockets(service, network, proxy)
+        val reachable = proxy != null || DnsEndpoint.addresses.any { address ->
             runCatching { sockets.newSocket().use { it.connect(InetSocketAddress(address, 443), 3000) }; true }.getOrDefault(false)
         }
         if (!reachable) return@withContext ServerStatus.UNREACHABLE to null

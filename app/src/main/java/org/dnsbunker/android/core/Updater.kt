@@ -41,12 +41,12 @@ data class Release(val version: String, val apkName: String, val apkUrl: String,
 object Updater {
     private const val LATEST = "https://api.github.com/repos/DNSBunker/DNSBunker-Android-App/releases/latest"
     private const val MAX_APK = 300L * 1024 * 1024
-    private val http by lazy {
+    private fun client(proxy: AppProxy?): OkHttpClient =
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(15, TimeUnit.MINUTES).followRedirects(true).followSslRedirects(false)
             .apply { if (Trust.needsBundledRoots) sslSocketFactory(Trust.socketFactory, Trust.trustManager) }
+            .apply { proxy?.configure(this) }
             .build()
-    }
 
     @Volatile var available: Release? = null
         private set
@@ -118,7 +118,7 @@ object Updater {
     internal suspend fun check(
         settings: UserSettings,
         force: Boolean = false,
-        fetch: suspend () -> Release? = { fetchRelease() }
+        fetch: suspend () -> Release? = { fetchRelease(client(settings.proxy())) }
     ): Release? {
         val previous: UpdateState
         while (true) {
@@ -149,7 +149,7 @@ object Updater {
         }
     }
 
-    private suspend fun fetchRelease(): Release? = withContext(Dispatchers.IO) {
+    private suspend fun fetchRelease(http: OkHttpClient): Release? = withContext(Dispatchers.IO) {
         val json = http.newCall(get(LATEST, "application/vnd.github+json")).execute().use { response ->
             if (!response.isSuccessful) throw IOException("GitHub ${response.code}")
             val body = response.body ?: throw IOException("empty response")
@@ -178,7 +178,7 @@ object Updater {
         }
         val release = Release(version, apkName,
             requireNotNull(apkUrl), requireNotNull(sumsUrl),
-            changelog(version) ?: clean(json.optString("body")))
+            changelog(version, http) ?: clean(json.optString("body")))
         release
     }
 
@@ -195,7 +195,7 @@ object Updater {
         .map { if (it.trimStart().startsWith("- ")) "• " + it.trimStart().removePrefix("- ") else it }
         .joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
 
-    private fun changelog(version: String): String? {
+    private fun changelog(version: String, http: OkHttpClient): String? {
         val locales = if (java.util.Locale.getDefault().language == "de") listOf("de-DE", "en-US") else listOf("en-US")
         for (locale in locales) {
             val url = "https://raw.githubusercontent.com/DNSBunker/DNSBunker-Android-App/v$version/fastlane/metadata/android/$locale/changelogs/${versionCode(version)}.txt"
@@ -211,6 +211,7 @@ object Updater {
     }
 
     suspend fun download(context: Context, release: Release): File = withContext(Dispatchers.IO) {
+        val http = client(UserSettings(context).proxy())
         val expected = http.newCall(get(release.sumsUrl, "text/plain")).execute().use { response ->
             if (!response.isSuccessful) throw IOException("SHA256SUMS ${response.code}")
             val text = response.body?.byteStream()?.let { DnsWire.readBounded(it, 65535).toString(Charsets.UTF_8) } ?: ""

@@ -34,15 +34,27 @@ Apps that bring their own encrypted DNS (for example some browsers) are not cove
 
 ## Fallback DNS
 
-The default killswitch keeps public queries with DNSBunker. Under **Settings → When DNSBunker is unreachable**, you can choose encrypted servers and select any combination of HaGeZi’s [root, wurzn and juuri](https://github.com/hagezi/dns-servers) and [Robin Groppe’s dns.rbn.gr](https://www.robingroppe.de/serverzeug/dns-server/). These presets use DNS over HTTPS. Servers are tried in the order you add them. The network DNS resolves their hostnames.
+The default killswitch keeps public queries with DNSBunker. Under **Settings → When DNSBunker is unreachable**, you can choose encrypted servers and select any combination of HaGeZi’s [root, wurzn and juuri](https://github.com/hagezi/dns-servers) and [Robin Groppe’s dns.rbn.gr](https://www.robingroppe.de/serverzeug/dns-server/). These presets use DNS over HTTPS. Servers are tried in the order you add them. Without an app proxy, the network DNS resolves fallback hostnames.
 
 The selected fallback provider can see your queries during an outage. The DNSBunker operator is not responsible for third-party DNS services, their availability, filtering or privacy practices. This also applies to the network’s system DNS, which may send queries in plain text.
+
+## Proxy and Orbot
+
+In **Settings → App proxy**, choose an unauthenticated SOCKS5 or HTTP CONNECT proxy by IPv4 address and port. The Orbot preset uses SOCKS5 at `127.0.0.1:9050` by default. Start Tor in Orbot, leave Orbot’s VPN mode off and match the SOCKS port. While this preset is active, DNSBunker excludes Orbot from the local VPN so that Tor can connect. DNSBunker cannot verify whether a local SOCKS listener is actually using Tor.
+
+The proxy carries DNSBunker’s encrypted DNS, fallback probes, service diagnostics and update requests. The proxy can see destination addresses. TLS certificate verification remains enabled. Only DoH and DoT are used. QUIC, local router DNS, direct DNS bootstrap and system DNS fallback are suspended while a proxy is configured. If no proxied resolver can answer, new uncached protected queries fail. Previously selected settings apply again when the proxy is disabled.
+
+The proxy does not route other apps’ traffic through Tor. Existing exceptions, pauses, Wi-Fi sign-in and links opened in a browser remain outside this setting.
 
 ## Always-on VPN
 
 On Android 7 or later, open **Settings → Always-on VPN** in DNSBunker. Approve the VPN request if prompted. This can disconnect another VPN. In Android’s VPN settings, tap the gear next to DNSBunker and enable **Always-on VPN**. Android controls this switch. No root or Shizuku access is required.
 
-**Block connections without VPN** is a separate Android setting. It can leave excluded apps without connectivity. Android 10 and later let DNSBunker detect this mode and suspend Wi-Fi exceptions and automatic sign-in pauses.
+**Leave “Block connections without VPN” off.** This separate Android setting can interrupt internet access for the device and block excluded apps such as Android Auto and Orbot. When DNSBunker detects lockdown, it routes traffic through the local network stack and suspends Wi-Fi exceptions, pauses and direct network binding. Detection depends on Android version and device settings.
+
+On Android 9 and later, turn off **Private DNS** before using the app VPN. DNSBunker stops the VPN if it detects a configured Private DNS provider or an active automatic Private DNS connection. Switch Private DNS off and restart protection manually. The app does not change Android settings.
+
+For wireless Android Auto, use **Settings → Exclude Android Auto**. This immediately updates the app exclusion list. Allowing direct network connections alone only permits apps to choose a network.
 
 ## Download
 

@@ -1,8 +1,6 @@
-Update directly from 0.3.9 or 0.3.10. Earlier versions require a one-time reinstall. Save your settings first.
+Update directly from 0.3.9 or 0.3.10. Earlier versions need a reinstall. Save your settings first.
 
-- Choose from three HaGeZi servers and Robin Groppe DNS for encrypted fallback.
-- See DNSBunker CTI blocks and report false positives.
-- Set up always-on VPN after a fresh install.
-- See the live protection state in Quick Settings.
-- Improved Wi-Fi permissions, update checks and APK verification.
-- Updated Go and networking libraries for security fixes.
+- Added HaGeZi and Robin Groppe DNS presets, CTI statistics and an app proxy with Orbot support.
+- Fixed always-on VPN setup, Android Auto exceptions and Quick Settings status.
+- Turn off Private DNS to use app protection. Leave “Block connections without VPN” off to avoid losing internet access.
+- Improved update verification and patched network dependencies.

@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import org.dnsbunker.android.MainActivity
 import org.dnsbunker.android.R
 import org.dnsbunker.android.core.AppState
+import org.dnsbunker.android.core.PrivateDns
 import org.dnsbunker.android.core.ProtectionStatus
 
 @RequiresApi(24)
@@ -63,6 +64,7 @@ class QuickTile : TileService() {
             }
             ProtectionStatus.STARTING, ProtectionStatus.WIFI_EXEMPT, ProtectionStatus.DEGRADED -> openApp()
             else -> {
+                if (PrivateDns.active(this)) return openApp()
                 if (!runCatching { VpnService.prepare(this) == null }.getOrDefault(false)) return openApp()
                 val action = if (status == ProtectionStatus.PAUSED || status == ProtectionStatus.PORTAL)
                     DnsVpnService.ACTION_RESUME else DnsVpnService.ACTION_START

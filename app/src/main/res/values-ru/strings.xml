@@ -111,7 +111,7 @@
     <string name="battery_confirm">Исключить DNSBunker из оптимизации батареи?</string>
     <string name="battery_exempt">Исключение для батареи активно</string>
     <string name="private_dns_title">Частный DNS Android включён</string>
-    <string name="private_dns_body">Частный DNS может обходить локальную защиту и вызывать предупреждения или неполную статистику. При обычной работе приложения его следует отключить. Приложение не меняет эту системную настройку самостоятельно.</string>
+    <string name="private_dns_body">Защита приложения отключена, пока активен частный DNS Android. Отключите его в настройках сети и снова включите защиту.</string>
     <string name="private_dns_action">Сетевые настройки Android</string>
     <string name="category_pro">Реклама и слежка · HaGeZi Pro</string>
     <string name="category_tif">Мошенничество и вредоносное ПО · HaGeZi TIF</string>
@@ -217,7 +217,7 @@
     <string name="section_apps">Приложения</string>
     <string name="apps_title">Исключить приложения</string>
     <string name="apps_none">Все приложения используют DNSBunker.</string>
-    <string name="apps_explainer">Исключённые приложения обходят защиту и используют обычный DNS сети, то есть без шифрования и без фильтра. Полезно для приложений, у которых есть проблемы с DNSBunker, например банковских или рабочих.</string>
+    <string name="apps_explainer">Исключённые приложения обходят DNSBunker. Их DNS может быть без шифрования или фильтрации. Подтвердите изменения для сохранения.</string>
     <string name="apps_lockdown">При включённой функции «Блокировать соединения без VPN» у исключённых приложений нет интернета, если Android не разрешит им доступ отдельно.</string>
     <string name="apps_search">Поиск приложений</string>
     <string name="apps_loading">Загрузка приложений…</string>
@@ -247,11 +247,11 @@
     <string name="fallback_detail">DNSBunker недоступен. Устройство временно использует DNS сети, без шифрования и без фильтра.</string>
     <string name="fallback_notification">DNSBunker недоступен: используется системный DNS (без фильтра)</string>
     <string name="bypass_title">Разрешить прямые сетевые подключения</string>
-    <string name="bypass_body">Приложения, которые намеренно подключаются к определённой сети, могут обходить защиту, например беспроводной Android Auto в машине, настройка устройств умного дома или MMS у некоторых операторов. Обычные приложения остаются защищёнными.</string>
+    <string name="bypass_body">Приложения могут выбирать сеть. Чтобы исключить приложение целиком, используйте список исключений ниже.</string>
     <string name="apps_show_system">Показывать системные приложения</string>
     <string name="apps_system_tag">Система</string>
-    <string name="apps_auto_hint">Android Auto не подключается по беспроводной сети? Исключите его из защиты.</string>
-    <string name="apps_auto_action">Исключить</string>
+    <string name="apps_auto_hint">Android Auto обходит DNSBunker. Список исключений обновляется сразу.</string>
+    <string name="apps_auto_action">Исключить Android Auto</string>
     <string name="fallback_mode_killswitch">Killswitch (только DNSBunker)</string>
     <string name="fallback_mode_killswitch_body">Если DNSBunker недоступен, защищённые запросы к публичным доменам не перейдут на резервный сервер. Правила локального DNS останутся в силе.</string>
     <string name="fallback_mode_system">Системный DNS сети</string>
@@ -286,4 +286,14 @@
     <string name="fallback_responsibility">Резервный оператор видит ваши DNS-запросы. Оператор DNSBunker не отвечает за сторонние DNS-серверы, их доступность, фильтрацию и конфиденциальность данных.</string>
     <string name="fallback_presets">Готовые серверы · DNS через HTTPS</string>
     <string name="fallback_order">Порядок серверов</string>
+    <string name="proxy_title">Прокси приложения</string>
+    <string name="proxy_port">Порт</string>
+    <string name="proxy_off">Без прокси приложения</string>
+    <string name="proxy_invalid">Введите IPv4 и порт от 1 до 65535.</string>
+    <string name="proxy_busy">Дождитесь окончания обновления.</string>
+    <string name="proxy_scope">DNSBunker использует прокси для DoH, DoT, диагностики и обновлений. Резервные серверы работают только через DoH и DoT. Прямой DNS, DNS роутера и QUIC отключены. При сбое прокси защищённые запросы не проходят. Другие приложения сохраняют свои соединения. Используйте прокси без авторизации.</string>
+    <string name="orbot_help">Запустите Tor в Orbot в режиме прокси без VPN. Проверьте порт SOCKS. В этом режиме DNSBunker исключает Orbot из локального VPN. Блокировка Android может помешать подключению.</string>
+    <string name="orbot_open">Открыть Orbot</string>
+    <string name="orbot_get">Скачать Orbot</string>
+    <string name="lockdown_warning">Оставьте «Блокировать соединения без VPN» выключенным. DNSBunker фильтрует DNS. Эта блокировка Android может отключить интернет, в том числе для исключённых приложений. Постоянный VPN работает и без неё.</string>
 </resources>

@@ -111,7 +111,7 @@
     <string name="battery_confirm">Exclure DNSBunker de l’optimisation de batterie ?</string>
     <string name="battery_exempt">Exception de batterie active</string>
     <string name="private_dns_title">Le DNS privé Android est actif</string>
-    <string name="private_dns_body">Le DNS privé peut contourner cette protection locale et provoquer des avertissements ou des statistiques incomplètes. Il devrait être désactivé pendant l’utilisation normale. L’app ne le modifie pas seule.</string>
+    <string name="private_dns_body">La protection est arrêtée tant que le DNS privé Android est actif. Désactive-le dans les paramètres réseau, puis relance la protection.</string>
     <string name="private_dns_action">Paramètres réseau Android</string>
     <string name="category_pro">Publicité et pistage · HaGeZi Pro</string>
     <string name="category_tif">Arnaques et logiciels malveillants · HaGeZi TIF</string>
@@ -217,7 +217,7 @@
     <string name="section_apps">Apps</string>
     <string name="apps_title">Exclure des apps</string>
     <string name="apps_none">Toutes les apps utilisent DNSBunker.</string>
-    <string name="apps_explainer">Les apps exclues contournent la protection et utilisent le DNS normal du réseau, non chiffré et sans filtre. Utile pour les apps qui posent problème avec DNSBunker, par exemple les apps bancaires ou professionnelles.</string>
+    <string name="apps_explainer">Les applications exclues contournent DNSBunker. Leur DNS peut être non chiffré ou non filtré. Confirme pour enregistrer.</string>
     <string name="apps_lockdown">Avec « Bloquer les connexions sans VPN », les apps exclues n’ont pas d’internet sauf si Android les autorise séparément.</string>
     <string name="apps_search">Rechercher des apps</string>
     <string name="apps_loading">Chargement des apps…</string>
@@ -246,11 +246,11 @@
     <string name="fallback_detail">DNSBunker est injoignable. Ton appareil utilise pour le moment le DNS du réseau, non chiffré et sans filtre.</string>
     <string name="fallback_notification">DNSBunker injoignable : DNS du système actif (sans filtre)</string>
     <string name="bypass_title">Autoriser les connexions réseau directes</string>
-    <string name="bypass_body">Permet aux apps qui se connectent volontairement à un réseau précis de contourner la protection, par exemple Android Auto sans fil dans la voiture, la configuration d’objets connectés ou les MMS chez certains opérateurs. Les apps normales restent protégées.</string>
+    <string name="bypass_body">Les applications peuvent choisir un réseau. Pour exclure une application entière, utilise les exceptions ci-dessous.</string>
     <string name="apps_show_system">Afficher les apps système</string>
     <string name="apps_system_tag">Système</string>
-    <string name="apps_auto_hint">Android Auto ne se connecte pas sans fil ? Exclus-le de la protection.</string>
-    <string name="apps_auto_action">Exclure</string>
+    <string name="apps_auto_hint">Android Auto contourne DNSBunker. La liste est mise à jour immédiatement.</string>
+    <string name="apps_auto_action">Exclure Android Auto</string>
     <string name="fallback_mode_killswitch">Killswitch (DNSBunker uniquement)</string>
     <string name="fallback_mode_killswitch_body">Si DNSBunker est inaccessible, aucun serveur de secours ne traite les requêtes publiques protégées. Les règles DNS locales restent en vigueur.</string>
     <string name="fallback_mode_system">DNS système du réseau</string>
@@ -285,4 +285,14 @@
     <string name="fallback_responsibility">Le fournisseur de secours peut voir tes requêtes DNS. L’opérateur de DNSBunker n’est pas responsable des serveurs DNS tiers, de leur disponibilité, de leurs filtres ou de leurs pratiques de confidentialité.</string>
     <string name="fallback_presets">Préréglages · DNS sur HTTPS</string>
     <string name="fallback_order">Ordre des serveurs</string>
+    <string name="proxy_title">Proxy de l’application</string>
+    <string name="proxy_port">Port</string>
+    <string name="proxy_off">Sans proxy d’application</string>
+    <string name="proxy_invalid">Saisis une IPv4 et un port de 1 à 65535.</string>
+    <string name="proxy_busy">Attends la fin de la mise à jour.</string>
+    <string name="proxy_scope">DNSBunker utilise le proxy pour DoH, DoT, les diagnostics et les mises à jour. Seuls DoH et DoT sont disponibles en secours. DNS direct, DNS du routeur et QUIC sont désactivés. Si le proxy tombe en panne, les requêtes protégées échouent. Les autres applications gardent leurs connexions. Utilise un proxy sans authentification.</string>
+    <string name="orbot_help">Démarre Tor dans Orbot en mode proxy, VPN désactivé. Vérifie le port SOCKS. Ce choix exclut Orbot du VPN local. Le blocage Android peut empêcher sa connexion.</string>
+    <string name="orbot_open">Ouvrir Orbot</string>
+    <string name="orbot_get">Télécharger Orbot</string>
+    <string name="lockdown_warning">Laisse « Bloquer les connexions sans VPN » désactivé. DNSBunker filtre le DNS. Ce blocage Android peut couper Internet, y compris pour les applications exclues. Le VPN permanent fonctionne sans lui.</string>
 </resources>

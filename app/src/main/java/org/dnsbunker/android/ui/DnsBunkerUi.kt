@@ -90,6 +90,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import org.dnsbunker.android.core.ANDROID_AUTO
+import org.dnsbunker.android.core.AppProxy
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -179,6 +181,9 @@ data class ScreenActions(
     val setExcludedApps: (Set<String>) -> Unit,
     val setRememberBlocked: (Boolean) -> Unit,
     val setCaptiveAuto: (Boolean) -> Unit,
+    val setAndroidAuto: (Boolean) -> Unit,
+    val setProxy: (AppProxy?) -> Unit,
+    val openOrbot: () -> Unit,
     val setAllowBypass: (Boolean) -> Unit,
     val setFallback: (org.dnsbunker.android.core.FallbackMode, List<String>) -> Unit,
     val testFallback: (List<String>) -> Unit,
@@ -221,8 +226,12 @@ fun DnsBunkerScreen(status: RuntimeSnapshot, preferences: DnsSettings, actions: 
         ) {
             Wordmark()
             when (tab) {
-                0 -> ProtectionPage(status, actions, onConnect = {
-                    if (status.isOff()) showVpnDisclosure = true else actions.toggleProtection()
+                0 -> ProtectionPage(status, preferences.proxy, actions, onConnect = {
+                    when {
+                        status.isOff() && status.privateDnsStrict -> actions.openPrivateDnsSettings()
+                        status.isOff() -> showVpnDisclosure = true
+                        else -> actions.toggleProtection()
+                    }
                 })
                 1 -> StatisticsPage(status, preferences, actions)
                 else -> SettingsPage(status, preferences, actions)
@@ -281,11 +290,19 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
 private fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.16f))
 
 @Composable
-private fun ProtectionPage(status: RuntimeSnapshot, actions: ScreenActions, onConnect: () -> Unit) {
+private fun ProtectionPage(status: RuntimeSnapshot, proxy: AppProxy?, actions: ScreenActions, onConnect: () -> Unit) {
     var showPause by remember { mutableStateOf(false) }
     StatusHero(status, onConnect, actions.reconnect, onPause = { showPause = true }, onResume = actions.resume, onPortal = actions.openCaptivePortal)
+    if (status.lockdown) BunkerCard {
+        Hint(stringResource(R.string.lockdown_warning), warning())
+        OutlinedButton(onClick = actions.openVpnSettings) { Text(stringResource(R.string.pdns_open)) }
+    }
+    if (proxy != null) BunkerCard {
+        Text(stringResource(R.string.proxy_title) + " · " + proxy.label)
+        if (proxy.kind == AppProxy.Kind.ORBOT) TextButton(onClick = actions.openOrbot) { Text(stringResource(R.string.orbot_open)) }
+    }
     if (showPause) PauseDialog(onPick = { showPause = false; actions.pause(it) }, onDismiss = { showPause = false })
-    if (status.status == ProtectionStatus.OFF && !status.usesOurPrivateDns()) ExplainerCard()
+    if (status.status == ProtectionStatus.OFF && !status.privateDnsStrict) ExplainerCard()
     ServerStatusCard(status)
     if (status.clockWrong) BunkerCard {
         Text(stringResource(R.string.clock_title), fontWeight = FontWeight.Bold, color = warning())
@@ -293,8 +310,7 @@ private fun ProtectionPage(status: RuntimeSnapshot, actions: ScreenActions, onCo
         OutlinedButton(onClick = actions.openDateSettings) { Text(stringResource(R.string.clock_action)) }
     }
     UpdateCard(status, actions.installUpdate)
-    if (status.usesOurPrivateDns()) PrivateDnsOursCard(running = !status.isOff())
-    else if (status.privateDnsStrict) PrivateDnsWarning(actions.openPrivateDnsSettings)
+    if (status.privateDnsStrict) PrivateDnsWarning(actions.openPrivateDnsSettings)
     if (status.captivePortal && status.status != ProtectionStatus.PORTAL) BunkerCard {
         Text(stringResource(R.string.captive_title), fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.captive_body), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -331,6 +347,7 @@ private fun StatusHero(status: RuntimeSnapshot, onConnect: () -> Unit, onReconne
     val fallback = status.usingFallback
     val title = protectionTitle(status)
     val detail = when {
+        status.privateDnsStrict && status.isOff() -> stringResource(R.string.private_dns_body)
         fallback -> status.fallbackServer?.let { stringResource(R.string.fallback_custom_detail, it) }
             ?: stringResource(R.string.fallback_detail)
         status.status == ProtectionStatus.OFF || status.detail.isBlank() -> stringResource(R.string.off_detail)
@@ -379,7 +396,7 @@ private fun StatusHero(status: RuntimeSnapshot, onConnect: () -> Unit, onReconne
         if (status.isOff()) {
             Button(onClick = onConnect, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Navy), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Icon(Icons.Default.PowerSettingsNew, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.start), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(if (status.privateDnsStrict) R.string.private_dns_action else R.string.start), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         } else if (status.status == ProtectionStatus.PORTAL) {
             Button(onClick = onPortal, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
@@ -666,32 +683,37 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     var confirmRouter by remember { mutableStateOf(false) }
     var confirmBattery by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
-    var showApps by remember { mutableStateOf(false) }
+    var showProxy by rememberSaveable { mutableStateOf(false) }
+    var showApps by rememberSaveable { mutableStateOf(false) }
     var showPrivateDns by remember { mutableStateOf(false) }
-    var showFallback by remember { mutableStateOf(false) }
+    var showFallback by rememberSaveable { mutableStateOf(false) }
 
     PageTitle(stringResource(R.string.nav_settings))
 
     SectionCard(stringResource(R.string.section_protection)) {
-        SwitchRow(stringResource(R.string.strict_title), stringResource(R.string.strict_body), settings.interceptPublicDns) {
+        if (!status.lockdown) SwitchRow(stringResource(R.string.strict_title), stringResource(R.string.strict_body), settings.interceptPublicDns) {
             if (it) confirmInterception = true else actions.setInterception(false)
         }
         RowDivider()
         SwitchRow(stringResource(R.string.watchdog), stringResource(R.string.watchdog_body), settings.watchdogEnabled, actions.setWatchdog)
-        if (android.os.Build.VERSION.SDK_INT >= 23) {
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !status.lockdown) {
             RowDivider()
             SwitchRow(stringResource(R.string.captive_auto_title), stringResource(R.string.captive_auto_body), settings.captiveAuto, actions.setCaptiveAuto)
         }
         RowDivider()
         ExpandableRow(stringResource(R.string.encrypted_only_title), stringResource(R.string.encrypted_only_body))
         RowDivider()
+        LinkRow(stringResource(R.string.proxy_title), settings.proxy?.label ?: stringResource(R.string.proxy_off)) { showProxy = true }
+        if (settings.proxy != null) Hint(stringResource(R.string.proxy_scope))
+        RowDivider()
         LinkRow(stringResource(R.string.fallback_title), fallbackSummary(settings), highlight = settings.fallbackMode == org.dnsbunker.android.core.FallbackMode.SYSTEM) {
             showFallback = true
         }
         RowDivider()
-        SwitchRow(stringResource(R.string.bypass_title), stringResource(R.string.bypass_body), settings.allowBypass, actions.setAllowBypass)
+        if (!status.lockdown) SwitchRow(stringResource(R.string.bypass_title), stringResource(R.string.bypass_body), settings.allowBypass, actions.setAllowBypass)
         if (android.os.Build.VERSION.SDK_INT >= 24) {
             RowDivider()
+            Hint(stringResource(R.string.lockdown_warning), warning())
             LinkRow(stringResource(R.string.always_on_title), stringResource(R.string.always_on_body), onClick = actions.openVpnSettings)
         }
         if (android.os.Build.VERSION.SDK_INT >= 23) {
@@ -727,7 +749,13 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     }
 
     SectionCard(stringResource(R.string.section_apps)) {
-        val count = settings.excludedApps.size
+        val context = LocalContext.current
+        if (remember(context) { installed(context, ANDROID_AUTO) } || ANDROID_AUTO in settings.excludedApps) {
+            SwitchRow(stringResource(R.string.apps_auto_action), stringResource(R.string.apps_auto_hint),
+                ANDROID_AUTO in settings.excludedApps, actions.setAndroidAuto)
+            RowDivider()
+        }
+        val count = settings.tunnelExclusions.size
         LinkRow(stringResource(R.string.apps_title),
             if (count == 0) stringResource(R.string.apps_none) else pluralStringResource(R.plurals.apps_excluded, count, count)) { showApps = true }
         if (status.lockdown && count > 0) { Hint(stringResource(R.string.apps_lockdown), warning()); Spacer(Modifier.height(8.dp)) }
@@ -736,21 +764,26 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     SectionCard(stringResource(R.string.section_local)) {
         TextRow(stringResource(R.string.local_devices), stringResource(R.string.local_devices_body))
         RowDivider()
-        SwitchRow(stringResource(R.string.split_dns), stringResource(R.string.split_dns_body), settings.splitDnsEnabled, actions.setSplitDns)
-        Hint(stringResource(R.string.local_suffixes, settings.splitDnsSuffixes))
-        if (status.networkDomains.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            Hint(stringResource(R.string.network_domains, status.networkDomains.joinToString(", ")), MaterialTheme.colorScheme.primary)
-        }
-        Spacer(Modifier.height(6.dp))
-        RowDivider()
-        SwitchRow(stringResource(R.string.allow_router_dns), stringResource(R.string.router_dns_body), settings.allowLocalPlaintext) {
-            if (it) confirmRouter = true else actions.setRouterDns(false)
-        }
-        if (settings.allowLocalPlaintext) {
-            NetworkList(settings.trustedLocalDnsSsids, actions.removeTrustedWifi)
-            OutlinedButton(onClick = actions.addTrustedWifi, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Icon(Icons.Default.Wifi, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.trust_wifi))
+        if (settings.proxy != null) Hint(stringResource(R.string.proxy_scope), warning())
+        else {
+            SwitchRow(stringResource(R.string.split_dns), stringResource(R.string.split_dns_body), settings.splitDnsEnabled, actions.setSplitDns)
+            if (settings.splitDnsEnabled) {
+                Hint(stringResource(R.string.local_suffixes, settings.splitDnsSuffixes))
+                if (status.networkDomains.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Hint(stringResource(R.string.network_domains, status.networkDomains.joinToString(", ")), MaterialTheme.colorScheme.primary)
+                }
+                Spacer(Modifier.height(6.dp))
+                RowDivider()
+                SwitchRow(stringResource(R.string.allow_router_dns), stringResource(R.string.router_dns_body), settings.allowLocalPlaintext) {
+                    if (it) confirmRouter = true else actions.setRouterDns(false)
+                }
+                if (settings.allowLocalPlaintext) {
+                    NetworkList(settings.trustedLocalDnsSsids, actions.removeTrustedWifi)
+                    OutlinedButton(onClick = actions.addTrustedWifi, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Icon(Icons.Default.Wifi, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.trust_wifi))
+                    }
+                }
             }
         }
         Hint(stringResource(R.string.local_dns_notice), warning())
@@ -764,7 +797,9 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
             val ours = status.usesOurPrivateDns()
             LinkRow(stringResource(R.string.private_dns_setting),
                 stringResource(when { ours -> R.string.private_dns_ours_title; status.privateDnsStrict -> R.string.private_dns_title; else -> R.string.private_dns_ok }),
-                highlight = status.privateDnsStrict && !ours) { showPrivateDns = true }
+                highlight = status.privateDnsStrict) {
+                    if (status.privateDnsStrict) actions.openPrivateDnsSettings() else showPrivateDns = true
+                }
         }
     }
 
@@ -838,10 +873,11 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         dismissButton = { TextButton(onClick = { confirmBattery = false }) { Text(stringResource(R.string.cancel)) } },
     )
     if (showLicenses) LicensesDialog { showLicenses = false }
-    if (showApps) AppPickerDialog(settings.excludedApps, status.lockdown,
+    if (showApps) AppPickerDialog(settings.excludedApps, status.lockdown, settings.proxy?.kind == AppProxy.Kind.ORBOT,
         onDone = { actions.setExcludedApps(it); showApps = false }, onDismiss = { showApps = false })
     if (showPrivateDns) PrivateDnsHelperDialog(actions.openPrivateDnsSettings) { showPrivateDns = false }
-    if (showFallback) FallbackDialog(settings.fallbackMode, settings.fallbackServers, status, actions.testFallback,
+    if (showProxy) ProxyDialog(settings.proxy, status.updateState.busy, actions.openOrbot, actions.setProxy) { showProxy = false }
+    if (showFallback) FallbackDialog(settings.proxy != null, settings.fallbackMode, settings.fallbackServers, status, actions.testFallback,
         onSave = { mode, servers -> actions.setFallback(mode, servers); showFallback = false }, onDismiss = { showFallback = false })
 }
 

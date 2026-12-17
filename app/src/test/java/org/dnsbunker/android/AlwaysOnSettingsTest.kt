@@ -30,6 +30,17 @@ class AlwaysOnSettingsTest {
         }
     }
 
+    @Test fun privateDnsTakesPriorityOverVpnConsent() = withActivity { activity ->
+        Settings.Global.putString(activity.contentResolver, "private_dns_mode", "hostname")
+        try {
+            ShadowVpnService.setPrepareResult(Intent("vpn.confirm"))
+            activity.openAlwaysOnSettings()
+            assertEquals(Settings.ACTION_WIRELESS_SETTINGS, shadowOf(activity).nextStartedActivity.action)
+        } finally {
+            Settings.Global.putString(activity.contentResolver, "private_dns_mode", null)
+        }
+    }
+
     @Test fun alreadyAuthorizedOpensSettingsDirectly() = withActivity { activity ->
         ShadowVpnService.setPrepareResult(null)
         activity.openAlwaysOnSettings()
