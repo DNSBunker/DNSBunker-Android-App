@@ -57,6 +57,11 @@ class MainActivity : ComponentActivity() {
         if (result.resultCode == Activity.RESULT_OK) sendVpn(DnsVpnService.ACTION_START)
     }
 
+    private val alwaysOnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) openAlwaysOnSettings(requestConsent = false)
+        else Toast.makeText(this, R.string.vpn_consent_needed, Toast.LENGTH_LONG).show()
+    }
+
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { prepareVpn() }
 
     private val backgroundLocationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -86,8 +91,11 @@ class MainActivity : ComponentActivity() {
         pendingNetwork = savedInstanceState?.getParcelable<Network>("pendingNetwork")
         settings = UserSettings(this)
         BlockedLog.enabled = settings.current().rememberBlocked
-        contentResolver.registerContentObserver(Settings.Global.getUriFor("private_dns_mode"), false, dnsObserver)
-        contentResolver.registerContentObserver(Settings.Global.getUriFor("private_dns_specifier"), false, dnsObserver)
+        if (Build.VERSION.SDK_INT >= 28) {
+            for (key in listOf("private_dns_mode", "private_dns_specifier")) {
+                runCatching { contentResolver.registerContentObserver(Settings.Global.getUriFor(key), false, dnsObserver) }
+            }
+        }
         val actions = ScreenActions(
             toggleProtection = ::toggleProtection,
             reconnect = { sendVpn(DnsVpnService.ACTION_RECONNECT) },
@@ -105,7 +113,15 @@ class MainActivity : ComponentActivity() {
                     Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             },
             openPrivateDnsSettings = { launch(Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS)) },
-            openCaptivePortal = { launch(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), Intent(Settings.ACTION_WIFI_SETTINGS)) },
+            openCaptivePortal = { launch(Intent(Settings.ACTION_WIFI_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
+            openLocationSettings = {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
+                        Intent(Settings.ACTION_APPLICATION_SETTINGS))
+                } else {
+                    launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+                }
+            },
             allowBackgroundLocation = {
                 if (Build.VERSION.SDK_INT >= 30) {
                     launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
@@ -118,7 +134,7 @@ class MainActivity : ComponentActivity() {
             checkUpdates = { checkUpdates(force = true) },
             installUpdate = ::installUpdate,
             openDateSettings = { launch(Intent(Settings.ACTION_DATE_SETTINGS), Intent(Settings.ACTION_SETTINGS)) },
-            openVpnSettings = { launch(Intent(Settings.ACTION_VPN_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
+            openVpnSettings = { openAlwaysOnSettings() },
             runDiagnostics = { sendVpn(DnsVpnService.ACTION_DIAGNOSTICS) },
             pause = { minutes -> sendVpn(DnsVpnService.ACTION_PAUSE, minutes) },
             resume = { sendVpn(DnsVpnService.ACTION_RESUME) },
@@ -151,6 +167,9 @@ class MainActivity : ComponentActivity() {
         Updater.foreground = true
         val hadLocation = AppState.snapshot.value.wifiLocationReady
         refreshAndroidState()
+        if (AppState.snapshot.value.updateState == UpdateState.NEEDS_PERMISSION && Updater.canInstall(this)) {
+            AppState.update { if (it.updateState == UpdateState.NEEDS_PERMISSION) it.copy(updateState = UpdateState.AVAILABLE) else it }
+        }
         Updater.resumeConfirmation(this)?.let { confirm ->
             try { startActivity(confirm) } catch (_: Exception) { AppState.update { it.copy(updateState = UpdateState.FAILED) } }
         }
@@ -178,7 +197,7 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshAndroidState() {
         val power = getSystemService(POWER_SERVICE) as PowerManager
-        val mode = Settings.Global.getString(contentResolver, "private_dns_mode")
+        val mode = runCatching { Settings.Global.getString(contentResolver, "private_dns_mode") }.getOrNull()
         val host = if (mode == "hostname") runCatching { Settings.Global.getString(contentResolver, "private_dns_specifier") }.getOrNull()?.trim()?.lowercase() else null
         val location = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
             LocationManagerCompat.isLocationEnabled(getSystemService(LOCATION_SERVICE) as LocationManager)
@@ -189,31 +208,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkUpdates(force: Boolean) {
-        val busy = AppState.snapshot.value.updateState.let { it == UpdateState.CHECKING || it == UpdateState.DOWNLOADING || it == UpdateState.INSTALLING }
-        if (busy) return
-        if (!force && (!settings.current().updateCheck || System.currentTimeMillis() - settings.lastUpdateCheck() < 6 * 3_600_000L)) return
-        AppState.update { it.copy(updateState = UpdateState.CHECKING) }
-        Updater.scope.launch {
-            try {
-                val release = Updater.check()
-                settings.setLastUpdateCheck(System.currentTimeMillis())
-                AppState.update { it.copy(updateState = if (release != null) UpdateState.AVAILABLE else UpdateState.LATEST,
-                    updateVersion = release?.version, updateNotes = release?.notes) }
-            } catch (c: CancellationException) { throw c } catch (_: Exception) {
-                AppState.update { it.copy(updateState = UpdateState.FAILED) }
-            }
-        }
+        val preferences = settings
+        Updater.scope.launch { Updater.check(preferences, force) }
     }
 
     private fun installUpdate() {
+        val state = AppState.snapshot.value
+        if (state.updateState.busy) return
         val release = Updater.available ?: return checkUpdates(force = true)
-        if (!Updater.canInstall(this)) {
-            AppState.update { it.copy(updateState = UpdateState.NEEDS_PERMISSION) }
+        val allowed = Updater.canInstall(this)
+        val next = if (allowed) UpdateState.DOWNLOADING else UpdateState.NEEDS_PERMISSION
+        while (true) {
+            val current = AppState.snapshot.value
+            if (current.updateState.busy || current.updateVersion != release.version || Updater.available !== release) return
+            if (AppState.snapshot.compareAndSet(current, current.copy(updateState = next))) break
+        }
+        if (!allowed) {
             launch(Updater.installPermissionIntent(this), Intent(Settings.ACTION_SECURITY_SETTINGS))
             return
         }
         val context = applicationContext
-        AppState.update { it.copy(updateState = UpdateState.DOWNLOADING) }
         Updater.scope.launch {
             try {
                 val apk = Updater.download(context, release)
@@ -230,11 +244,29 @@ class MainActivity : ComponentActivity() {
         refreshVpnIfRunning()
     }
 
-    private fun launch(primary: Intent, fallback: Intent) {
-        try { startActivity(primary) } catch (_: ActivityNotFoundException) {
-            try { startActivity(fallback) } catch (_: ActivityNotFoundException) { }
-        } catch (_: SecurityException) {
-            try { startActivity(fallback) } catch (_: ActivityNotFoundException) { }
+    private fun launch(vararg intents: Intent) {
+        for (intent in intents) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: ActivityNotFoundException) {
+            } catch (_: SecurityException) {
+            }
+        }
+        Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_LONG).show()
+    }
+
+    internal fun openAlwaysOnSettings(requestConsent: Boolean = true) {
+        if (Build.VERSION.SDK_INT < 24) return
+        try {
+            val consent = VpnService.prepare(this)
+            when {
+                consent == null -> launch(Intent(Settings.ACTION_VPN_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                requestConsent -> alwaysOnConsent.launch(consent)
+                else -> Toast.makeText(this, R.string.vpn_consent_needed, Toast.LENGTH_LONG).show()
+            }
+        } catch (_: RuntimeException) {
+            Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -252,9 +284,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun prepareVpn() {
-        val intent = try { VpnService.prepare(this) } catch (_: Exception) { null }
-        if (intent == null) sendVpn(DnsVpnService.ACTION_START)
-        else try { vpnConsent.launch(intent) } catch (_: ActivityNotFoundException) {
+        try {
+            val intent = VpnService.prepare(this)
+            if (intent == null) sendVpn(DnsVpnService.ACTION_START) else vpnConsent.launch(intent)
+        } catch (_: RuntimeException) {
             AppState.update { it.copy(status = ProtectionStatus.ERROR, detail = getString(R.string.vpn_error_detail)) }
         }
     }
@@ -308,12 +341,13 @@ class MainActivity : ComponentActivity() {
                 launch(Intent(Settings.ACTION_SETTINGS), Intent(Settings.ACTION_APPLICATION_SETTINGS))
             } catch (_: SecurityException) {
                 pendingNetwork = null
+                launch(Intent(Settings.ACTION_SETTINGS))
             }
             return
         }
         val name = readWifiName()
         if (name != null) {
-            saveWifi(action, name)
+            saveWifi(action, name.takeIf { original == currentWifiNetwork() })
             return
         }
         if (Build.VERSION.SDK_INT < 31) {

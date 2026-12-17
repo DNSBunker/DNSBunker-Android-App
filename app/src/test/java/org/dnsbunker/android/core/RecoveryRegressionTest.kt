@@ -1,5 +1,7 @@
 package org.dnsbunker.android.core
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -103,6 +105,50 @@ class RecoveryRegressionTest {
         assertEquals(2L, UnderlayPolicy.choose(listOf(brokenWifi, mobile), current = 1))
         assertEquals(1L, UnderlayPolicy.choose(listOf(brokenWifi.copy(validated = true), mobile), current = 2))
         assertEquals(1L, UnderlayPolicy.choose(listOf(brokenWifi, mobile.copy(validated = false)), current = null))
+    }
+
+    @Test fun updateCheckCannotOverlapAnotherCheckOrInstallation() = runTest {
+        val settings = UserSettings(org.robolectric.RuntimeEnvironment.getApplication())
+        val original = AppState.snapshot.value
+        val entered = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        var calls = 0
+        try {
+            AppState.update { it.copy(updateState = UpdateState.IDLE) }
+            val first = async {
+                Updater.check(settings, force = true) {
+                    calls++
+                    entered.complete(Unit)
+                    finish.await()
+                    null
+                }
+            }
+            entered.await()
+            Updater.check(settings, force = true) { calls++; null }
+            assertEquals(UpdateState.CHECKING, AppState.snapshot.value.updateState)
+            finish.complete(Unit)
+            first.await()
+            assertEquals(UpdateState.LATEST, AppState.snapshot.value.updateState)
+            Updater.check(settings) { calls++; null }
+            for (busy in listOf(UpdateState.DOWNLOADING, UpdateState.INSTALLING)) {
+                AppState.update { it.copy(updateState = busy) }
+                Updater.check(settings, force = true) { calls++; null }
+                assertEquals(busy, AppState.snapshot.value.updateState)
+            }
+            assertEquals(1, calls)
+        } finally {
+            finish.complete(Unit)
+            AppState.update { original }
+        }
+    }
+
+    @Test fun automaticUpdatesWaitOneDayAndRecoverFromClockChanges() {
+        val day = 86_400_000L
+        assertTrue(Updater.automaticCheckDue(0, day))
+        assertFalse(Updater.automaticCheckDue(day, day + day / 4))
+        assertFalse(Updater.automaticCheckDue(day, 2 * day - 1))
+        assertTrue(Updater.automaticCheckDue(day, 2 * day))
+        assertTrue(Updater.automaticCheckDue(2 * day, day))
     }
 
     @Test fun `update versions compare numerically`() {

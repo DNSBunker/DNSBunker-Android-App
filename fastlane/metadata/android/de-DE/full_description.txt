@@ -10,7 +10,7 @@
 
 <p><b>Für den Alltag gemacht</b></p>
 <ul>
-<li>Ein Schalter zum Einschalten, klarer Status und Live-Statistik: beantwortete und blockierte Anfragen, HaGeZi-Filterkategorien (Pro und TIF) und Antwortzeiten.</li>
+<li>Ein Schalter zum Einschalten, klarer Status und Live-Statistik: beantwortete und blockierte Anfragen, Filterkategorien (HaGeZi Pro, HaGeZi TIF und DNSBunker CTI) und Antwortzeiten.</li>
 <li>WLAN-Ausnahmen für Netze, in denen du das lokale DNS nutzen möchtest, und App-Ausnahmen für Apps, die mit gefiltertem DNS Probleme haben.</li>
 <li>Du wählst, was passiert, wenn DNSBunker nicht erreichbar ist: Killswitch (Voreinstellung), das DNS des Netzwerks oder eigene verschlüsselte Server (DoH, DoH/3, DoT, DoQ).</li>
 <li>Wählt pro Netz automatisch das schnellste und stabilste Protokoll und hält einen kleinen Antwort-Cache für wackelige Mobilfunkverbindungen.</li>

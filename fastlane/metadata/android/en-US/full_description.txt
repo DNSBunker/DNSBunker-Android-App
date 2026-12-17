@@ -10,7 +10,7 @@
 
 <p><b>Made for everyday use</b></p>
 <ul>
-<li>One switch to turn protection on, with a clear status and live statistics: answered and blocked queries, HaGeZi filter categories (Pro and TIF) and response times.</li>
+<li>One switch to turn protection on, with a clear status and live statistics: answered and blocked queries, filter categories (HaGeZi Pro, HaGeZi TIF and DNSBunker CTI) and response times.</li>
 <li>Wi-Fi exceptions for networks where you want to use the local DNS, and app exceptions for apps that have problems with filtered DNS.</li>
 <li>Choose what happens when DNSBunker cannot be reached: killswitch (default), the network’s DNS or your own encrypted servers (DoH, DoH/3, DoT, DoQ).</li>
 <li>Picks the fastest and most stable protocol per network automatically and keeps a small answer cache for patchy mobile connections.</li>

@@ -5,7 +5,7 @@ output_dir="${1:?Pass the absolute JNI output directory}"
 native_root="$(cd "$(dirname "$0")" && pwd)"
 clang_dir="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export GOTOOLCHAIN=local GOFLAGS=-mod=readonly CGO_ENABLED=1 GOOS=android
-[[ "$(go env GOVERSION)" == go1.27.4 ]] || { echo "Go 1.27.4 required, found $(go env GOVERSION)" >&2; exit 1; }
+[[ "$(go env GOVERSION)" == go1.27.5 ]] || { echo "Go 1.27.5 required, found $(go env GOVERSION)" >&2; exit 1; }
 grep -Eq '^Pkg\.Revision[[:space:]]*=[[:space:]]*30\.0\.16248370[[:space:]]*$' "$ANDROID_NDK_HOME/source.properties" || { echo "Android NDK r30 (30.0.16248370) required" >&2; exit 1; }
 cd "$native_root/quic"
 go mod verify >/dev/null

@@ -1,8 +1,8 @@
 # DNSBunker for Android
 
-Blocks ads, trackers, phishing and malware in all apps on your Android device (5.0 and newer), using the filtering resolver of [dnsbunker.org](https://dnsbunker.org) with the HaGeZi Pro list and the HaGeZi Threat Intelligence Feed. Your address lookups are encrypted, so your mobile operator or Wi-Fi no longer sees which addresses you look up.
+DNSBunker for Android 5.0 and newer sends system DNS queries to [dnsbunker.org](https://dnsbunker.org) over encrypted, certificate-verified connections by default. The resolver uses HaGeZi Pro, HaGeZi Threat Intelligence Feed and [DNSBunker CTI](https://github.com/DNSBunker/CTI) to filter advertising, tracking, phishing and malware.
 
-Technically, a local VPN receives Android's system DNS queries and forwards them only over encrypted, certificate-verified connections. All other traffic keeps going directly to its destination.
+The app uses a local VPN. It does not hide your IP address. Apps with their own encrypted DNS can bypass system DNS filtering.
 
 <p>
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_protection.png" width="200" alt="Protection">
@@ -15,12 +15,12 @@ Technically, a local VPN receives Android's system DNS queries and forwards them
 - DNS over HTTPS (HTTP/2 and HTTP/3), DNS over QUIC and DNS over TLS, each with hostname SNI or certificate-verified IP identity
 - Killswitch by default: without a working encrypted upstream, queries fail with SERVFAIL. Optionally the app falls back to the network's system DNS or to encrypted servers you define yourself (DoH, DoH/3, DoT, DoQ), with a built-in server test
 - Picks the protocol per network automatically from measured speed and stability, remembers what worked on each Wi-Fi and on mobile data, and asks a second protocol in parallel when the first one stalls
-- Small in-memory DNS cache (512 answers) that briefly serves recently expired answers when the mobile connection stalls
+- Small in-memory DNS cache (2,048 answers) that briefly serves recently expired answers when the mobile connection stalls
 - Optional comprehensive mode: an on-device gVisor network stack also redirects apps that send DNS to public servers on port 53; there is no remote VPN exit and no TLS interception
-- Live statistics kept only in memory: answered and blocked queries, HaGeZi Pro / TIF categories, response times
+- Live statistics kept only in memory: answered and blocked queries, HaGeZi Pro, HaGeZi TIF and DNSBunker CTI categories, response times
 - Wi-Fi exceptions, app exceptions including system apps such as Android Auto, local name protection (`home.arpa`, `.local`, `fritz.box`, private reverse zones and, on trusted Wi-Fi, the router's DHCP search domain if it is a private name) and optional router DNS for trusted Wi-Fi networks
 - Pause for 5, 15 or 60 minutes from the app or the notification; automatic handling of Wi-Fi sign-in pages (DNSBunker steps aside as soon as Android detects a sign-in page, for at most 10 minutes, and protection returns as soon as the network is unlocked)
-- Optional list of recently blocked domains (memory only) with a link to report false positives on Listseek
+- Optional list of recently blocked domains (memory only) with links to Listseek for HaGeZi and GitHub for CTI. The CTI report form opens without sending the selected domain
 - Status hints that tell apart no internet, an unreachable DNSBunker server and a disrupted DNS service; guide for using DNSBunker through Android's Private DNS without the app VPN
 - Server addresses are learned over encrypted DNS and cached; built-in addresses are only a fallback. Connections by IP address must present a certificate valid for both the IP and `dnsbunker.org`
 - Automatic recovery after network changes, connection monitor, EDNS padding
@@ -31,6 +31,18 @@ Technically, a local VPN receives Android's system DNS queries and forwards them
 - English, German, French, Spanish and Russian
 
 Apps that bring their own encrypted DNS (for example some browsers) are not covered by any system DNS protection. Excluded apps and paused or sign-in periods use the network's normal DNS.
+
+## Fallback DNS
+
+The default killswitch keeps public queries with DNSBunker. Under **Settings → When DNSBunker is unreachable**, you can choose encrypted servers and select any combination of HaGeZi’s [root, wurzn and juuri](https://github.com/hagezi/dns-servers) and [Robin Groppe’s dns.rbn.gr](https://www.robingroppe.de/serverzeug/dns-server/). These presets use DNS over HTTPS. Servers are tried in the order you add them. The network DNS resolves their hostnames.
+
+The selected fallback provider can see your queries during an outage. The DNSBunker operator is not responsible for third-party DNS services, their availability, filtering or privacy practices. This also applies to the network’s system DNS, which may send queries in plain text.
+
+## Always-on VPN
+
+On Android 7 or later, open **Settings → Always-on VPN** in DNSBunker. Approve the VPN request if prompted. This can disconnect another VPN. In Android’s VPN settings, tap the gear next to DNSBunker and enable **Always-on VPN**. Android controls this switch. No root or Shizuku access is required.
+
+**Block connections without VPN** is a separate Android setting. It can leave excluded apps without connectivity. Android 10 and later let DNSBunker detect this mode and suspend Wi-Fi exceptions and automatic sign-in pauses.
 
 ## Download
 
@@ -75,7 +87,7 @@ Required toolchain (exact versions keep the build reproducible):
 | JDK | 17 or 21 |
 | Android SDK platform / build tools | 36 / 36.0.0 |
 | Android NDK | r30 (30.0.16248370) |
-| Go | 1.27.4 |
+| Go | 1.27.5 |
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
@@ -102,6 +114,8 @@ The VPN interface announces two virtual DNS servers (`198.18.0.1`, `fd77:db4b::1
 
 In comprehensive mode the tunnel carries public IPv4/IPv6 routes. A gVisor user-space stack answers port 53 traffic locally through the encrypted resolver and relays all other TCP/UDP connections directly from protected sockets. Private networks stay outside the tunnel unless Android lockdown mode requires full routes.
 
+The statistics use the filter marker returned by the resolver. A query matching several lists counts once. Ordinary NXDOMAIN answers without a block marker do not count as blocks. The app does not download the CTI list or send a separate lookup to classify a domain.
+
 ## Privacy
 
 - [Privacy policy](https://dnsbunker.org/privacy.html)
@@ -119,4 +133,4 @@ Bundled third-party components and their licenses are listed in [licenses/NOTICE
 
 ### Kurz auf Deutsch
 
-DNSBunker verschlüsselt die DNS-Anfragen deines Android-Geräts und schickt sie an den filternden Resolver von dnsbunker.org (DoH/2, DoH/3, DoQ, DoT, immer mit Zertifikatsprüfung, nie Klartext-Rückfall). Ein lokales VPN nimmt nur die DNS-Anfragen entgegen; der restliche Verkehr bleibt direkt. Keine Werbung, keine Tracker, keine Telemetrie. Lizenz: GPL-3.0-or-later.
+DNSBunker verschlüsselt standardmäßig die DNS-Anfragen deines Android-Geräts und schickt sie an den filternden Resolver von dnsbunker.org. Die App wählt automatisch zwischen DoH/2, DoH/3, DoQ und DoT. HaGeZi Pro, HaGeZi TIF und DNSBunker CTI filtern Werbung, Tracking, Betrug und Schadsoftware. Wenn du das System-DNS als Rückfalloption aktivierst, können Anfragen bei einem Ausfall unverschlüsselt übertragen werden.

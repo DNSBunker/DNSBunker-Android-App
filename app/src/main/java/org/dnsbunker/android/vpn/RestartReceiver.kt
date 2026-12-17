@@ -11,8 +11,8 @@ class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         if (!UserSettings(context).protectionWanted()) return
-        if (VpnService.prepare(context) != null) return
         try {
+            if (VpnService.prepare(context) != null) return
             ContextCompat.startForegroundService(context, Intent(context, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_START))
         } catch (_: Exception) {
         }

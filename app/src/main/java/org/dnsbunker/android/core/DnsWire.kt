@@ -166,7 +166,7 @@ object DnsWire {
         return result
     }
 
-    enum class BlockCategory { NONE, PRO, TIF, OTHER }
+    enum class BlockCategory { NONE, PRO, TIF, CTI, OTHER }
     private fun nameAt(data:ByteArray,start:Int):Pair<String,Int> {
         val end=skipName(data,start)
         var at=start;val labels=mutableListOf<String>()
@@ -179,13 +179,19 @@ object DnsWire {
         throw IllegalArgumentException("DNS pointer loop")
     }
     fun blockCategory(response:ByteArray):BlockCategory = runCatching {
-        var pro=false;var tif=false
+        var pro=false;var tif=false;var cti=false
         if(responseCode(response)==3) {
             var at=12
             repeat(u16(response,4)){at=skipName(response,at)+4}
             val count=u16(response,6)+u16(response,8)+u16(response,10)
             require(count<=4096)
-            fun marker(name:String){if(name=="pro.rpz.dnsbunker.org")pro=true;if(name=="tif.rpz.dnsbunker.org")tif=true}
+            fun marker(name: String) {
+                when (name) {
+                    "pro.rpz.dnsbunker.org" -> pro = true
+                    "tif.rpz.dnsbunker.org" -> tif = true
+                    "cti.rpz.dnsbunker.org" -> cti = true
+                }
+            }
             repeat(count) {
                 val owner=nameAt(response,at);at=owner.second
                 require(at+10<=response.size)
@@ -196,11 +202,18 @@ object DnsWire {
                 at=end
             }
         }
-        when{tif->BlockCategory.TIF;pro->BlockCategory.PRO;hasBlockingEde(response)->BlockCategory.OTHER;else->BlockCategory.NONE}
+        when {
+            tif -> BlockCategory.TIF
+            pro -> BlockCategory.PRO
+            cti -> BlockCategory.CTI
+            else -> blockingEdeCategory(response)
+        }
     }.getOrDefault(BlockCategory.NONE)
 
-    fun hasBlockingEde(response: ByteArray): Boolean {
-        if (response.size < 12) return false
+    fun hasBlockingEde(response: ByteArray): Boolean = blockingEdeCategory(response) != BlockCategory.NONE
+
+    private fun blockingEdeCategory(response: ByteArray): BlockCategory {
+        if (response.size < 12) return BlockCategory.NONE
         return try {
             var at = 12
             repeat(u16(response, 4)) { at = skipName(response, at) + 4 }
@@ -209,25 +222,32 @@ object DnsWire {
             val ar = u16(response, 10)
             repeat(an + ns + ar) { index ->
                 at = skipName(response, at)
-                if (at + 10 > response.size) return false
+                if (at + 10 > response.size) return BlockCategory.NONE
                 val type = u16(response, at)
                 val rdLength = u16(response, at + 8)
                 val end = at + 10 + rdLength
-                if (end > response.size) return false
+                if (end > response.size) return BlockCategory.NONE
                 if (index >= an + ns && type == 41) {
                     var cur = at + 10
                     while (cur + 4 <= end) {
                         val code = u16(response, cur)
                         val length = u16(response, cur + 2)
-                        if (cur + 4 + length > end) return false
-                        if (code == 15 && length >= 2 && u16(response, cur + 4) == 15) return true
+                        if (cur + 4 + length > end) return BlockCategory.NONE
+                        if (code == 15 && length >= 2 && u16(response, cur + 4) == 15) {
+                            return when (String(response, cur + 6, length - 2, Charsets.US_ASCII)) {
+                                "Blocked by DNSBunker (CTI)" -> BlockCategory.CTI
+                                "Blocked by DNSBunker (HaGeZi TIF)" -> BlockCategory.TIF
+                                "Blocked by DNSBunker (HaGeZi Pro)" -> BlockCategory.PRO
+                                else -> BlockCategory.OTHER
+                            }
+                        }
                         cur += 4 + length
                     }
                 }
                 at = end
             }
-            false
-        } catch (_: IllegalArgumentException) { false }
+            BlockCategory.NONE
+        } catch (_: IllegalArgumentException) { BlockCategory.NONE }
     }
 
     fun validResponse(question: ByteArray, answer: ByteArray): Boolean =

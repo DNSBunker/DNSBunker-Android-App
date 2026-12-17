@@ -42,7 +42,7 @@
     <string name="statistics_title">Local statistics</string>
     <string name="failure_count">Failures</string>
     <string name="watchdog">Connection monitor</string>
-    <string name="statistics_body">Counted as blocked is an answer that DNSBunker marks as blocked (HaGeZi Pro, HaGeZi TIF or DNSBunker’s own list). A domain that simply does not exist is not counted. The app’s own check queries are excluded.</string>
+    <string name="statistics_body">Counted as blocked is an answer that DNSBunker marks as blocked (HaGeZi Pro, HaGeZi TIF, DNSBunker CTI or DNSBunker’s own list). A domain that simply does not exist is not counted. The app’s own check queries are excluded.</string>
     <string name="padding_title">Pad DNS queries</string>
     <string name="padding_body">EDNS padding rounds query sizes to 128-byte blocks. It does not hide domain names.</string>
     <string name="watchdog_body">Check DNS resolution periodically and attempt recovery after connection failures.</string>
@@ -89,7 +89,7 @@
     <string name="run_diagnostics">Check connection paths</string>
     <string name="captive_title">This Wi-Fi needs sign-in</string>
     <string name="captive_body">Open Android Wi-Fi sign-in. If the sign-in page doesn’t load, turn on “Allow Wi-Fi sign-in pages” in the settings or pause protection briefly.</string>
-    <string name="open_captive">Open Wi-Fi sign-in</string>
+    <string name="open_captive">Open Wi-Fi settings</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="terms">Terms of service</string>
     <string name="app_privacy_title">Privacy in this app</string>
@@ -116,7 +116,7 @@
     <string name="category_pro">Ads &amp; tracking · HaGeZi Pro</string>
     <string name="category_tif">Scams &amp; malware · HaGeZi TIF</string>
     <string name="category_other">No reported filter zone</string>
-    <string name="category_explainer">The block lists come from HaGeZi: the Pro list covers ad networks, analytics and telemetry, the Threat Intelligence Feed (TIF) covers phishing, scam and malware domains. The assignment comes from the marker DNSBunker sends with each blocked answer. A blocked query does not prove that an attack was prevented.</string>
+    <string name="category_explainer">HaGeZi Pro filters ads and tracking. HaGeZi TIF and DNSBunker CTI filter phishing, scams and malware. Each blocked query counts once under the filter reported by the server. A block alone does not prove an attack.</string>
     <string name="connect_latency">Connection setup</string>
     <string name="warm_latency">Warm DNS response</string>
     <string name="wall_latency">Total wait time</string>
@@ -141,7 +141,7 @@
     <string name="wifi_needs_location">Android hides the Wi-Fi name unless Location is on and DNSBunker has precise location access. Check Permissions → Location in the app settings.</string>
     <string name="wifi_lockdown_paused">Exceptions are paused while Android’s “Block connections without VPN” is on.</string>
     <string name="always_on_title">Always-on VPN</string>
-    <string name="always_on_body">Protection restarts automatically after updates and restarts. For even more reliability, select DNSBunker as always-on VPN in Android.</string>
+    <string name="always_on_body">First allow DNSBunker to use the VPN. This may disconnect another VPN. Then tap the gear next to DNSBunker and enable Always-on VPN.</string>
     <string name="warning_channel">Warnings</string>
     <string name="revoked_title">DNS protection was turned off</string>
     <string name="revoked_body">Another VPN or Android ended DNSBunker. Tap to turn protection back on.</string>
@@ -236,7 +236,7 @@
     <string name="about_ads_title">Fewer ads and less tracking</string>
     <string name="about_ads_body">Ad and tracking addresses from the HaGeZi Pro list are never reached, in apps, games and the browser. That also saves data and battery.</string>
     <string name="about_threats_title">Protection from scams and malware</string>
-    <string name="about_threats_body">Phishing, scam and malware sites from the HaGeZi Threat Intelligence Feed are blocked before a connection is made.</string>
+    <string name="about_threats_body">Phishing, scam and malware sites from the HaGeZi TIF and DNSBunker CTI are blocked before a connection is made.</string>
     <string name="about_privacy_title">More privacy</string>
     <string name="about_privacy_body">Your network cannot read DNS queries encrypted for DNSBunker. If you enable system DNS fallback or local router DNS, the network can read those queries.</string>
     <string name="about_how">How it works: before an app loads anything, it asks for the address (DNS), like looking up a phone book. DNSBunker answers these questions and lets unwanted addresses run into nothing. All other traffic goes straight to the internet.</string>
@@ -254,9 +254,9 @@
     <string name="fallback_mode_killswitch_body">If DNSBunker is unreachable, protected public queries have no fallback. Local DNS rules still apply.</string>
     <string name="fallback_mode_system">Network’s system DNS</string>
     <string name="fallback_mode_system_body">Only if you select this option, the app sends public queries to the network’s DNS when DNSBunker is unreachable. They are unencrypted, can be read or changed and bypass DNSBunker filtering.</string>
-    <string name="fallback_mode_custom">Own encrypted servers</string>
-    <string name="fallback_mode_custom_body">Uses DNS servers you choose, encrypted and certificate-checked, without DNSBunker’s filter. They see your queries.</string>
-    <string name="fallback_mode_custom_count">Own servers (%1$d)</string>
+    <string name="fallback_mode_custom">Encrypted fallback servers</string>
+    <string name="fallback_mode_custom_body">Choose a preset or enter your own server. Connections are encrypted and certificates are checked. Each provider sets its own filters.</string>
+    <string name="fallback_mode_custom_count">Encrypted fallback (%1$d)</string>
     <string name="fallback_add_label">Server address</string>
     <string name="fallback_add">Add</string>
     <string name="fallback_invalid">Invalid address. Use https://, h3://, tls:// or quic://.</string>
@@ -277,4 +277,11 @@
     <string name="live_cache">Last query · cached answer at %1$s</string>
     <string name="live_failed">Last query · failed at %1$s</string>
     <string name="live_checking">Checking protection</string>
+    <string name="vpn_consent_needed">Allow the VPN connection so Android can list DNSBunker.</string>
+    <string name="settings_unavailable">Android could not open these settings.</string>
+    <string name="category_cti">Phishing &amp; malware · DNSBunker CTI</string>
+    <string name="cti_report_body">Was %1$s blocked by mistake? The DNSBunker CTI form opens on GitHub without the domain. Only share public hostnames.</string>
+    <string name="fallback_responsibility">The fallback provider can see your DNS queries. The DNSBunker operator is not responsible for third-party DNS servers, their availability, filtering or privacy practices.</string>
+    <string name="fallback_presets">Presets · DNS over HTTPS</string>
+    <string name="fallback_order">Server order</string>
 </resources>

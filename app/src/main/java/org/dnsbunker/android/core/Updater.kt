@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PackageInfoCompat
 import org.dnsbunker.android.MainActivity
 import org.dnsbunker.android.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,7 +32,9 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-enum class UpdateState { IDLE, CHECKING, LATEST, AVAILABLE, DOWNLOADING, INSTALLING, NEEDS_PERMISSION, FAILED }
+enum class UpdateState { IDLE, CHECKING, LATEST, AVAILABLE, DOWNLOADING, INSTALLING, NEEDS_PERMISSION, FAILED;
+    val busy: Boolean get() = this == CHECKING || this == DOWNLOADING || this == INSTALLING
+}
 
 data class Release(val version: String, val apkName: String, val apkUrl: String, val sumsUrl: String, val notes: String)
 
@@ -109,15 +112,53 @@ object Updater {
     private fun get(url: String, accept: String): Request =
         Request.Builder().url(url).header("Accept", accept).header("User-Agent", "DNSBunker-Android").build()
 
-    suspend fun check(): Release? = withContext(Dispatchers.IO) {
+    internal fun automaticCheckDue(last: Long, now: Long): Boolean =
+        last <= 0 || last > now || now - last >= TimeUnit.DAYS.toMillis(1)
+
+    internal suspend fun check(
+        settings: UserSettings,
+        force: Boolean = false,
+        fetch: suspend () -> Release? = { fetchRelease() }
+    ): Release? {
+        val previous: UpdateState
+        while (true) {
+            val state = AppState.snapshot.value
+            if (state.updateState.busy) return null
+            if (!force && (!settings.updateCheckEnabled() ||
+                    !automaticCheckDue(settings.lastUpdateCheck(), System.currentTimeMillis()))) return null
+            if (AppState.snapshot.compareAndSet(state, state.copy(updateState = UpdateState.CHECKING))) {
+                previous = state.updateState
+                break
+            }
+        }
+        try {
+            val release = fetch()
+            settings.setLastUpdateCheck(System.currentTimeMillis())
+            available = release
+            AppState.update {
+                it.copy(updateState = if (release == null) UpdateState.LATEST else UpdateState.AVAILABLE,
+                    updateVersion = release?.version, updateNotes = release?.notes)
+            }
+            return release
+        } catch (cancelled: CancellationException) {
+            AppState.update { it.copy(updateState = previous) }
+            throw cancelled
+        } catch (_: Exception) {
+            AppState.update { it.copy(updateState = if (force) UpdateState.FAILED else previous) }
+            return null
+        }
+    }
+
+    private suspend fun fetchRelease(): Release? = withContext(Dispatchers.IO) {
         val json = http.newCall(get(LATEST, "application/vnd.github+json")).execute().use { response ->
             if (!response.isSuccessful) throw IOException("GitHub ${response.code}")
-            JSONObject(response.body?.string() ?: throw IOException("empty response"))
+            val body = response.body ?: throw IOException("empty response")
+            if (body.source().request(1_048_577L)) throw IOException("Release metadata too large")
+            JSONObject(body.string())
         }
         if (json.optBoolean("draft") || json.optBoolean("prerelease")) return@withContext null
         val version = json.getString("tag_name").removePrefix("v")
         if (!Regex("[0-9]+(\\.[0-9]+){1,3}").matches(version) || !newer(version, currentVersion())) {
-            available = null
             return@withContext null
         }
         val apkName = "DNSBunker-$version.apk"
@@ -131,13 +172,18 @@ object Updater {
                 "SHA256SUMS" -> sumsUrl = asset.optString("browser_download_url")
             }
         }
+        val tag = json.getString("tag_name")
+        if (!matchesAsset(apkUrl, tag, apkName) || !matchesAsset(sumsUrl, tag, "SHA256SUMS")) {
+            throw IOException("Missing or unexpected release assets")
+        }
         val release = Release(version, apkName,
-            apkUrl?.takeIf { it.startsWith("https://github.com/") } ?: return@withContext null,
-            sumsUrl?.takeIf { it.startsWith("https://github.com/") } ?: return@withContext null,
+            requireNotNull(apkUrl), requireNotNull(sumsUrl),
             changelog(version) ?: clean(json.optString("body")))
-        available = release
         release
     }
+
+    internal fun matchesAsset(url: String?, tag: String, name: String): Boolean =
+        url == "https://github.com/DNSBunker/DNSBunker-Android-App/releases/download/$tag/$name"
 
     fun versionCode(version: String): Int {
         val parts = version.split('.').map { it.toIntOrNull() ?: 0 }
@@ -208,8 +254,8 @@ object Updater {
         val installed = pm.getPackageInfo(context.packageName, flags)
         if (PackageInfoCompat.getLongVersionCode(archive) <= PackageInfoCompat.getLongVersionCode(installed)) throw IOException("Not newer")
         val remote = signers(archive)
-        if (remote.isEmpty() && Build.VERSION.SDK_INT >= 28) throw IOException("Unsigned APK")
-        if (remote.isNotEmpty() && remote != signers(installed)) throw IOException("Signature mismatch")
+        if (remote.isEmpty()) throw IOException("Unsigned APK")
+        if (remote != signers(installed)) throw IOException("Signature mismatch")
     }
 
     @Suppress("DEPRECATION")

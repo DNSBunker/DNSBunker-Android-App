@@ -36,6 +36,7 @@ class UserSettings(context: Context) {
     fun pausedUntil(): Long = prefs.getLong("paused_until", 0)
     fun setPausedUntil(time: Long) { prefs.edit().putLong("paused_until", time).apply() }
 
+    fun updateCheckEnabled(): Boolean = prefs.getBoolean("update_check", true)
     fun lastUpdateCheck(): Long = prefs.getLong("update_last_check", 0)
     fun setLastUpdateCheck(time: Long) { prefs.edit().putLong("update_last_check", time).apply() }
     fun notifiedUpdate(): String? = prefs.getString("update_notified", null)
@@ -50,7 +51,7 @@ class UserSettings(context: Context) {
         ednsPaddingEnabled = prefs.getBoolean("padding", true),
         allowLocalPlaintext = prefs.getBoolean("local_plaintext", false),
         interceptPublicDns = prefs.getBoolean("intercept_public_dns",false),
-        updateCheck = prefs.getBoolean("update_check", true),
+        updateCheck = updateCheckEnabled(),
         excludedApps = prefs.getStringSet("excluded_apps", emptySet())?.toSet() ?: emptySet(),
         rememberBlocked = prefs.getBoolean("remember_blocked", false),
         captiveAuto = prefs.getBoolean("captive_auto", true),

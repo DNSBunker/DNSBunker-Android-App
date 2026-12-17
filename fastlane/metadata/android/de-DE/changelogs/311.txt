@@ -1,0 +1,8 @@
+Direktes Update ab 0.3.9. Ältere Versionen erfordern eine Neuinstallation. Notiere vorher deine Einstellungen.
+
+- Drei HaGeZi-Server und Robin Groppe DNS als verschlüsselte Ersatzserver auswählen.
+- DNSBunker-CTI-Sperren sehen und Fehlalarme melden.
+- Always-on-VPN nach der Erstinstallation einrichten.
+- Schutzstatus in der Schnellkachel verfolgen.
+- WLAN-Berechtigungen, Updatesuche und APK-Prüfung verbessert.
+- Sicherheitsupdates für Go und Netzwerkbibliotheken.

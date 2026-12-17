@@ -42,7 +42,7 @@
     <string name="statistics_title">Statistiques locales</string>
     <string name="failure_count">Échecs</string>
     <string name="watchdog">Surveillance de connexion</string>
-    <string name="statistics_body">Est comptée comme bloquée une réponse que DNSBunker marque comme bloquée (HaGeZi Pro, HaGeZi TIF ou la liste propre de DNSBunker). Un domaine qui n’existe tout simplement pas n’est pas compté. Les requêtes de vérification de l’app sont exclues.</string>
+    <string name="statistics_body">Est comptée comme bloquée une réponse que DNSBunker marque comme bloquée (HaGeZi Pro, HaGeZi TIF, DNSBunker CTI ou la liste propre de DNSBunker). Un domaine qui n’existe tout simplement pas n’est pas compté. Les requêtes de vérification de l’app sont exclues.</string>
     <string name="padding_title">Compléter les requêtes DNS</string>
     <string name="padding_body">Le bourrage EDNS arrondit les requêtes à des blocs de 128 octets. Il ne masque pas les noms de domaine.</string>
     <string name="watchdog_body">Vérifier régulièrement le DNS et tenter de rétablir les connexions défaillantes.</string>
@@ -89,7 +89,7 @@
     <string name="run_diagnostics">Vérifier les connexions</string>
     <string name="captive_title">Ce Wi-Fi nécessite une connexion</string>
     <string name="captive_body">Ouvre la connexion Wi-Fi d’Android. Si la page ne se charge pas, active « Autoriser les pages de connexion Wi-Fi » dans les paramètres ou mets la protection brièvement en pause.</string>
-    <string name="open_captive">Ouvrir la connexion Wi-Fi</string>
+    <string name="open_captive">Ouvrir les paramètres Wi-Fi</string>
     <string name="privacy_policy">Politique de confidentialité</string>
     <string name="terms">Conditions d’utilisation</string>
     <string name="app_privacy_title">Confidentialité dans cette app</string>
@@ -116,7 +116,7 @@
     <string name="category_pro">Publicité et pistage · HaGeZi Pro</string>
     <string name="category_tif">Arnaques et logiciels malveillants · HaGeZi TIF</string>
     <string name="category_other">Sans zone de filtre indiquée</string>
-    <string name="category_explainer">Les listes de blocage viennent de HaGeZi : la liste Pro couvre les réseaux publicitaires, l’analytique et la télémétrie ; le Threat Intelligence Feed (TIF) couvre les domaines d’hameçonnage, d’arnaque et de logiciels malveillants. Le classement provient du marqueur que DNSBunker envoie avec chaque réponse bloquée. Une requête bloquée ne prouve pas qu’une attaque a été évitée.</string>
+    <string name="category_explainer">HaGeZi Pro filtre la publicité et le pistage. HaGeZi TIF et DNSBunker CTI filtrent les arnaques, l’hameçonnage et les logiciels malveillants. Chaque requête bloquée compte une fois pour la liste indiquée par le serveur. Un blocage ne prouve pas une attaque.</string>
     <string name="connect_latency">Établissement de connexion</string>
     <string name="warm_latency">Réponse DNS à chaud</string>
     <string name="wall_latency">Temps d’attente total</string>
@@ -141,7 +141,7 @@
     <string name="wifi_needs_location">Android masque le nom du réseau Wi-Fi si la localisation est désactivée ou si DNSBunker ne peut pas accéder à votre position précise. Vérifiez Autorisations → Localisation dans les paramètres de l’application.</string>
     <string name="wifi_lockdown_paused">Les exceptions sont suspendues tant que l’option Android « Bloquer les connexions sans VPN » est activée.</string>
     <string name="always_on_title">VPN permanent</string>
-    <string name="always_on_body">La protection redémarre automatiquement après les mises à jour et les redémarrages. Pour plus de fiabilité, choisis DNSBunker comme VPN permanent dans Android.</string>
+    <string name="always_on_body">Autorisez le VPN. Cela peut déconnecter un autre VPN. Touchez la roue dentée à côté de DNSBunker et activez le VPN permanent.</string>
     <string name="warning_channel">Alertes</string>
     <string name="revoked_title">La protection DNS a été désactivée</string>
     <string name="revoked_body">Un autre VPN ou Android a arrêté DNSBunker. Touche pour réactiver la protection.</string>
@@ -237,7 +237,7 @@
     <string name="about_ads_title">Moins de publicité et de pistage</string>
     <string name="about_ads_body">Les adresses de publicité et de pistage de la liste HaGeZi Pro ne sont jamais atteintes, dans les apps, les jeux et le navigateur. Cela économise aussi des données et de la batterie.</string>
     <string name="about_threats_title">Protection contre les arnaques et les logiciels malveillants</string>
-    <string name="about_threats_body">Les sites d’hameçonnage, d’arnaque et de logiciels malveillants du HaGeZi Threat Intelligence Feed sont bloqués avant qu’une connexion ne s’établisse.</string>
+    <string name="about_threats_body">Les sites d’hameçonnage, d’arnaque et de logiciels malveillants de HaGeZi TIF et de DNSBunker CTI sont bloqués avant qu’une connexion ne s’établisse.</string>
     <string name="about_privacy_title">Plus de confidentialité</string>
     <string name="about_privacy_body">Votre réseau ne peut pas lire les requêtes chiffrées pour DNSBunker. Si vous activez le DNS système de secours ou le DNS local du routeur, le réseau pourra lire ces requêtes.</string>
     <string name="about_how">Comment ça marche : avant de charger quoi que ce soit, une app demande l’adresse (DNS), comme dans un annuaire. DNSBunker répond à ces questions et laisse les adresses indésirables sans réponse. Le reste du trafic va directement sur internet.</string>
@@ -255,9 +255,9 @@
     <string name="fallback_mode_killswitch_body">Si DNSBunker est inaccessible, aucun serveur de secours ne traite les requêtes publiques protégées. Les règles DNS locales restent en vigueur.</string>
     <string name="fallback_mode_system">DNS système du réseau</string>
     <string name="fallback_mode_system_body">Uniquement si vous choisissez cette option, les requêtes publiques passent par le DNS du réseau en cas de panne de DNSBunker. Sans chiffrement ni filtre DNSBunker, elles peuvent être lues et modifiées.</string>
-    <string name="fallback_mode_custom">Serveurs chiffrés personnels</string>
-    <string name="fallback_mode_custom_body">Utilise des serveurs DNS que tu choisis, chiffrés et avec vérification du certificat, mais sans le filtre DNSBunker. Ces serveurs voient tes requêtes.</string>
-    <string name="fallback_mode_custom_count">Serveurs personnels (%1$d)</string>
+    <string name="fallback_mode_custom">Serveurs de secours chiffrés</string>
+    <string name="fallback_mode_custom_body">Choisis un serveur proposé ou ajoutes-en un. L’application chiffre la connexion et vérifie le certificat. Chaque fournisseur définit ses filtres.</string>
+    <string name="fallback_mode_custom_count">Secours chiffré (%1$d)</string>
     <string name="fallback_add_label">Adresse du serveur</string>
     <string name="fallback_add">Ajouter</string>
     <string name="fallback_invalid">Adresse invalide. Utilise https://, h3://, tls:// ou quic://.</string>
@@ -278,4 +278,11 @@
     <string name="live_cache">Dernière requête · cache à %1$s</string>
     <string name="live_failed">Dernière requête · échec à %1$s</string>
     <string name="live_checking">Vérification de la protection</string>
+    <string name="vpn_consent_needed">Autorisez le VPN pour que DNSBunker apparaisse dans Android.</string>
+    <string name="settings_unavailable">Android ne peut pas ouvrir ces paramètres.</string>
+    <string name="category_cti">Hameçonnage et logiciels malveillants · DNSBunker CTI</string>
+    <string name="cti_report_body">%1$s est bloqué par erreur ? Le formulaire CTI s’ouvre sur GitHub sans le domaine. Ne partagez que des noms d’hôtes publics.</string>
+    <string name="fallback_responsibility">Le fournisseur de secours peut voir tes requêtes DNS. L’opérateur de DNSBunker n’est pas responsable des serveurs DNS tiers, de leur disponibilité, de leurs filtres ou de leurs pratiques de confidentialité.</string>
+    <string name="fallback_presets">Préréglages · DNS sur HTTPS</string>
+    <string name="fallback_order">Ordre des serveurs</string>
 </resources>

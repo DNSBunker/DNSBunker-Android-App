@@ -14,6 +14,7 @@ data class RuntimeSnapshot(
     val blocked: Long = 0,
     val blockedPro:Long=0,
     val blockedTif:Long=0,
+    val blockedCti:Long=0,
     val blockedOther:Long=0,
     val failures: Long = 0,
     val lastLatencyMillis: Long? = null,
@@ -83,11 +84,13 @@ object AppState {
             if(cached) old.copy(lastActivity=result, lastActivityMillis=completedAt, queries=old.queries+1,blocked=old.blocked+if(isBlocked)1 else 0,
                 blockedPro=old.blockedPro+if(category==DnsWire.BlockCategory.PRO)1 else 0,
                 blockedTif=old.blockedTif+if(category==DnsWire.BlockCategory.TIF)1 else 0,
+                blockedCti=old.blockedCti+if(category==DnsWire.BlockCategory.CTI)1 else 0,
                 blockedOther=old.blockedOther+if(category==DnsWire.BlockCategory.OTHER)1 else 0,
                 cacheHits=old.cacheHits+1,recentActivity=activity,recentBlocked=blocked)
             else old.copy(lastActivity=result, lastActivityMillis=completedAt, queries=old.queries+1,blocked=old.blocked+if(isBlocked)1 else 0,
                 blockedPro=old.blockedPro+if(category==DnsWire.BlockCategory.PRO)1 else 0,
                 blockedTif=old.blockedTif+if(category==DnsWire.BlockCategory.TIF)1 else 0,
+                blockedCti=old.blockedCti+if(category==DnsWire.BlockCategory.CTI)1 else 0,
                 blockedOther=old.blockedOther+if(category==DnsWire.BlockCategory.OTHER)1 else 0,
                 lastLatencyMillis=elapsedMs,latencyTotalMillis=old.latencyTotalMillis+elapsedMs,
                 warmSamples=old.warmSamples+if(timing.cold)0 else 1,
@@ -110,7 +113,7 @@ object AppState {
     fun resetStatistics() = synchronized(timeLock) {
         BlockedLog.clear()
         bucket=System.nanoTime()/300_000_000_000L
-        update { it.copy(lastActivity=null,lastActivityMillis=0,queries=0,blocked=0,blockedPro=0,blockedTif=0,blockedOther=0,failures=0,cacheHits=0,lastLatencyMillis=null,latencyTotalMillis=0,warmSamples=0,warmTotalMillis=0,lastWarmMillis=null,lastSetupMillis=null,
+        update { it.copy(lastActivity=null,lastActivityMillis=0,queries=0,blocked=0,blockedPro=0,blockedTif=0,blockedCti=0,blockedOther=0,failures=0,cacheHits=0,lastLatencyMillis=null,latencyTotalMillis=0,warmSamples=0,warmTotalMillis=0,lastWarmMillis=null,lastSetupMillis=null,
             recentActivity=List(24){0L},recentBlocked=List(24){0L}) }
     }
 }

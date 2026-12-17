@@ -168,6 +168,7 @@ data class ScreenActions(
     val openCaptivePortal: () -> Unit,
     val openVpnSettings: () -> Unit,
     val openDateSettings: () -> Unit,
+    val openLocationSettings: () -> Unit,
     val allowBackgroundLocation: () -> Unit,
     val setAutoUpdate: (Boolean) -> Unit,
     val checkUpdates: () -> Unit,
@@ -601,6 +602,7 @@ private fun Impact(status: RuntimeSnapshot) {
         if (status.blocked > 0) {
             CategoryLine(stringResource(R.string.category_pro), number.format(status.blockedPro))
             CategoryLine(stringResource(R.string.category_tif), number.format(status.blockedTif))
+            CategoryLine(stringResource(R.string.category_cti), number.format(status.blockedCti))
             if (status.blockedOther > 0) CategoryLine(stringResource(R.string.category_other), number.format(status.blockedOther))
         }
         Hint(stringResource(if (status.blocked == 0L) R.string.impact_empty else R.string.impact_explainer))
@@ -688,8 +690,10 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         }
         RowDivider()
         SwitchRow(stringResource(R.string.bypass_title), stringResource(R.string.bypass_body), settings.allowBypass, actions.setAllowBypass)
-        RowDivider()
-        LinkRow(stringResource(R.string.always_on_title), stringResource(R.string.always_on_body), onClick = actions.openVpnSettings)
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            RowDivider()
+            LinkRow(stringResource(R.string.always_on_title), stringResource(R.string.always_on_body), onClick = actions.openVpnSettings)
+        }
         if (android.os.Build.VERSION.SDK_INT >= 23) {
             RowDivider()
             if (status.batteryExempt) TextRow(stringResource(R.string.battery_title), stringResource(R.string.battery_exempt))
@@ -704,7 +708,10 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
             Hint(stringResource(R.string.current_wifi, name) + " · " + state, MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(6.dp))
         }
-        if (!status.wifiLocationReady) { Hint(stringResource(R.string.wifi_needs_location), warning()); Spacer(Modifier.height(6.dp)) }
+        if (!status.wifiLocationReady) {
+            Hint(stringResource(R.string.wifi_needs_location), warning())
+            TextButton(onClick = actions.openLocationSettings) { Text(stringResource(R.string.pdns_open)) }
+        }
         if (status.lockdown) { Hint(stringResource(R.string.wifi_lockdown_paused), warning()); Spacer(Modifier.height(6.dp)) }
         if (offerBackgroundLocation) {
             Hint(stringResource(R.string.bg_location_hint))
@@ -786,6 +793,8 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         TextRow(stringResource(R.string.version_line, BuildConfig.VERSION_NAME, LICENSE_ID), stringResource(R.string.footer))
     }
 
+    UpdateCard(status, actions.installUpdate)
+
     if (confirmInterception) AlertDialog(
         onDismissRequest = { confirmInterception = false },
         title = { Text(stringResource(R.string.strict_confirm)) },
@@ -852,10 +861,10 @@ private fun updateText(status: RuntimeSnapshot): String? = when (status.updateSt
 private fun UpdateCard(status: RuntimeSnapshot, install: () -> Unit) {
     val version = status.updateVersion ?: return
     if (status.updateState == UpdateState.LATEST || status.updateState == UpdateState.IDLE) return
-    var showNotes by remember { mutableStateOf(false) }
+    var showNotes by remember(version, status.updateState) { mutableStateOf(false) }
     BunkerCard {
         Text(stringResource(R.string.update_available, version), fontWeight = FontWeight.Bold)
-        val busy = status.updateState == UpdateState.DOWNLOADING || status.updateState == UpdateState.INSTALLING
+        val busy = status.updateState.busy
         updateText(status)?.takeIf { status.updateState != UpdateState.AVAILABLE }?.let { Hint(it) }
         Button(onClick = { showNotes = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.update_install)) }
     }

@@ -26,8 +26,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import androidx.core.app.ServiceCompat
 import androidx.core.location.LocationManagerCompat
 import org.dnsbunker.android.core.Compat
@@ -249,12 +247,8 @@ class DnsVpnService : VpnService() {
     }
 
     private suspend fun checkForUpdate() {
-        if (!settings.current().updateCheck || System.currentTimeMillis() - settings.lastUpdateCheck() < 24 * 3_600_000L) return
-        val release = try { Updater.check() } catch (c: CancellationException) { throw c } catch (_: Exception) { return }
-        settings.setLastUpdateCheck(System.currentTimeMillis())
-        if (release == null || settings.notifiedUpdate() == release.version) return
-        AppState.update { it.copy(updateState = UpdateState.AVAILABLE, updateVersion = release.version, updateNotes = release.notes) }
-        settings.setNotifiedUpdate(release.version)
+        val release = Updater.check(settings) ?: return
+        if (settings.notifiedUpdate() == release.version) return
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         if (Build.VERSION.SDK_INT >= 26) {
@@ -267,7 +261,10 @@ class DnsVpnService : VpnService() {
         val note = NotificationCompat.Builder(this, UPDATE_CHANNEL_ID).setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("DNSBunker").setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open).setAutoCancel(true).build()
-        try { NotificationManagerCompat.from(this).notify(UPDATE_ID, note) } catch (_: SecurityException) { }
+        try {
+            NotificationManagerCompat.from(this).notify(UPDATE_ID, note)
+            settings.setNotifiedUpdate(release.version)
+        } catch (_: SecurityException) { }
     }
 
     private fun clearWarning() = NotificationManagerCompat.from(this).cancel(WARNING_ID)
@@ -315,7 +312,6 @@ class DnsVpnService : VpnService() {
         }
         createChannel()
         enterForeground(getString(R.string.preparing), refresh = false)
-        scope.launch { AppState.snapshot.map { it.status }.distinctUntilChanged().collect { TileRefresher.refresh(this@DnsVpnService) } }
         scope.launch { while (isActive) { delay(15 * 60_000L); checkForUpdate() } }
         try {
             networkManager.registerNetworkCallback(underlayRequest, networkCallback)

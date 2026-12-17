@@ -42,7 +42,7 @@
     <string name="statistics_title">Локальная статистика</string>
     <string name="failure_count">Ошибки</string>
     <string name="watchdog">Контроль соединения</string>
-    <string name="statistics_body">Заблокированным считается ответ, который DNSBunker помечает как заблокированный (HaGeZi Pro, HaGeZi TIF или собственный список DNSBunker). Домен, которого просто не существует, не учитывается. Проверочные запросы приложения исключены.</string>
+    <string name="statistics_body">Заблокированным считается ответ, который DNSBunker помечает как заблокированный (HaGeZi Pro, HaGeZi TIF, DNSBunker CTI или собственный список DNSBunker). Домен, которого просто не существует, не учитывается. Проверочные запросы приложения исключены.</string>
     <string name="padding_title">Дополнять DNS-запросы</string>
     <string name="padding_body">Дополнение EDNS округляет размер запросов до блоков по 128 байт. Доменные имена оно не скрывает.</string>
     <string name="watchdog_body">Периодически проверять DNS и пытаться восстановить соединение при сбоях.</string>
@@ -89,7 +89,7 @@
     <string name="run_diagnostics">Проверить способы подключения</string>
     <string name="captive_title">Требуется вход в сеть Wi-Fi</string>
     <string name="captive_body">Откройте вход в Wi-Fi Android. Если страница входа не загружается, включите в настройках «Разрешать страницы входа Wi-Fi» или ненадолго приостановите защиту.</string>
-    <string name="open_captive">Открыть вход в Wi-Fi</string>
+    <string name="open_captive">Открыть настройки Wi-Fi</string>
     <string name="privacy_policy">Политика конфиденциальности</string>
     <string name="terms">Условия использования</string>
     <string name="app_privacy_title">Приватность в приложении</string>
@@ -116,7 +116,7 @@
     <string name="category_pro">Реклама и слежка · HaGeZi Pro</string>
     <string name="category_tif">Мошенничество и вредоносное ПО · HaGeZi TIF</string>
     <string name="category_other">Зона фильтра не указана</string>
-    <string name="category_explainer">Списки блокировки взяты у HaGeZi: список Pro охватывает рекламные сети, аналитику и телеметрию, а Threat Intelligence Feed (TIF) охватывает фишинговые, мошеннические и вредоносные домены. Категория определяется по метке, которую DNSBunker отправляет с каждым заблокированным ответом. Заблокированный запрос не доказывает, что атака была предотвращена.</string>
+    <string name="category_explainer">HaGeZi Pro фильтрует рекламу и слежение. HaGeZi TIF и DNSBunker CTI фильтруют фишинг, мошенничество и вредоносное ПО. Каждый заблокированный запрос учитывается один раз по списку, указанному сервером. Блокировка сама по себе не доказывает атаку.</string>
     <string name="connect_latency">Установка соединения</string>
     <string name="warm_latency">DNS-ответ по готовому соединению</string>
     <string name="wall_latency">Общее время ожидания</string>
@@ -141,7 +141,7 @@
     <string name="wifi_needs_location">Android скрывает имя сети Wi-Fi, если геолокация отключена или у DNSBunker нет доступа к точному местоположению. Проверьте раздел «Разрешения → Местоположение» в настройках приложения.</string>
     <string name="wifi_lockdown_paused">Исключения приостановлены, пока в Android включена функция «Блокировать соединения без VPN».</string>
     <string name="always_on_title">Постоянный VPN</string>
-    <string name="always_on_body">Защита автоматически включается после обновлений и перезагрузок. Для большей надёжности выберите DNSBunker постоянным VPN в настройках Android.</string>
+    <string name="always_on_body">Разрешите VPN. Это может отключить другой VPN. Нажмите на шестерёнку рядом с DNSBunker и включите постоянную работу VPN.</string>
     <string name="warning_channel">Предупреждения</string>
     <string name="revoked_title">Защита DNS отключена</string>
     <string name="revoked_body">Другой VPN или Android остановил DNSBunker. Нажмите, чтобы снова включить защиту.</string>
@@ -238,7 +238,7 @@
     <string name="about_ads_title">Меньше рекламы и слежки</string>
     <string name="about_ads_body">Рекламные и следящие адреса из списка HaGeZi Pro просто не открываются: в приложениях, играх и браузере. Это также экономит трафик и заряд.</string>
     <string name="about_threats_title">Защита от мошенничества и вредоносного ПО</string>
-    <string name="about_threats_body">Фишинговые, мошеннические и вредоносные сайты из HaGeZi Threat Intelligence Feed блокируются ещё до установки соединения.</string>
+    <string name="about_threats_body">Фишинговые, мошеннические и вредоносные сайты из HaGeZi TIF и DNSBunker CTI блокируются ещё до установки соединения.</string>
     <string name="about_privacy_title">Больше приватности</string>
     <string name="about_privacy_body">В сети нельзя прочитать запросы, зашифрованные для DNSBunker. Если включить резервный системный DNS или локальный DNS роутера, такие запросы станут видны сети.</string>
     <string name="about_how">Как это работает: прежде чем что-то загрузить, приложение спрашивает адрес (DNS), примерно как в телефонной книге. DNSBunker отвечает на эти вопросы, а нежелательные адреса остаются без ответа. Остальной трафик идёт напрямую в интернет.</string>
@@ -256,9 +256,9 @@
     <string name="fallback_mode_killswitch_body">Если DNSBunker недоступен, защищённые запросы к публичным доменам не перейдут на резервный сервер. Правила локального DNS останутся в силе.</string>
     <string name="fallback_mode_system">Системный DNS сети</string>
     <string name="fallback_mode_system_body">Только при выборе этой опции в случае сбоя DNSBunker запросы к публичным доменам пойдут через DNS сети без шифрования и фильтра DNSBunker. Их можно прочитать и изменить.</string>
-    <string name="fallback_mode_custom">Свои зашифрованные серверы</string>
-    <string name="fallback_mode_custom_body">Использует выбранные вами DNS-серверы. Соединение зашифровано, сертификат проверяется, но фильтра нет. Эти серверы видят ваши запросы.</string>
-    <string name="fallback_mode_custom_count">Свои серверы (%1$d)</string>
+    <string name="fallback_mode_custom">Зашифрованные резервные серверы</string>
+    <string name="fallback_mode_custom_body">Выберите сервер из списка или добавьте свой. Приложение шифрует соединение и проверяет сертификат. У каждого оператора свои фильтры.</string>
+    <string name="fallback_mode_custom_count">Зашифрованные резервные серверы (%1$d)</string>
     <string name="fallback_add_label">Адрес сервера</string>
     <string name="fallback_add">Добавить</string>
     <string name="fallback_invalid">Неверный адрес. Используйте https://, h3://, tls:// или quic://.</string>
@@ -279,4 +279,11 @@
     <string name="live_cache">Последний запрос · из кеша в %1$s</string>
     <string name="live_failed">Последний запрос · ошибка в %1$s</string>
     <string name="live_checking">Проверка защиты</string>
+    <string name="vpn_consent_needed">Разрешите VPN, чтобы Android показал DNSBunker в списке.</string>
+    <string name="settings_unavailable">Android не удалось открыть эти настройки.</string>
+    <string name="category_cti">Фишинг и вредоносное ПО · DNSBunker CTI</string>
+    <string name="cti_report_body">Домен %1$s заблокирован по ошибке? Форма CTI откроется на GitHub без имени домена. Указывайте только публичные имена узлов.</string>
+    <string name="fallback_responsibility">Резервный оператор видит ваши DNS-запросы. Оператор DNSBunker не отвечает за сторонние DNS-серверы, их доступность, фильтрацию и конфиденциальность данных.</string>
+    <string name="fallback_presets">Готовые серверы · DNS через HTTPS</string>
+    <string name="fallback_order">Порядок серверов</string>
 </resources>

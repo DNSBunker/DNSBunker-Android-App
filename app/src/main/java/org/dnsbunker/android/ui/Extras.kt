@@ -80,6 +80,7 @@ import org.dnsbunker.android.core.BlockedLog
 import org.dnsbunker.android.core.DnsEndpoint
 import org.dnsbunker.android.core.DnsWire
 import org.dnsbunker.android.core.FallbackMode
+import org.dnsbunker.android.core.FallbackPreset
 import org.dnsbunker.android.core.FallbackServer
 import org.dnsbunker.android.core.ProtectionStatus
 import org.dnsbunker.android.core.RuntimeSnapshot
@@ -132,7 +133,29 @@ internal fun FallbackDialog(mode: FallbackMode, servers: List<String>, status: R
                         }
                     }
                 }
+                if (chosen != FallbackMode.KILLSWITCH) {
+                    Hint(stringResource(R.string.fallback_responsibility), warning())
+                }
                 if (chosen == FallbackMode.CUSTOM) {
+                    Text(stringResource(R.string.fallback_presets), fontWeight = FontWeight.SemiBold)
+                    for (preset in FallbackPreset.entries) {
+                        val checked = preset.spec in list
+                        val enabled = checked || list.size < FallbackServer.LIMIT && (input.isBlank() || list.size + 1 < FallbackServer.LIMIT)
+                        Row(
+                            Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Checkbox) {
+                                list = preset.toggle(list)
+                            }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked, onCheckedChange = null, enabled = enabled)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(preset.provider, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                Text(preset.host, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    if (list.isNotEmpty()) Text(stringResource(R.string.fallback_order), fontWeight = FontWeight.SemiBold)
                     for (server in list) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.weight(1f)) {
@@ -351,12 +374,13 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
     selected?.takeIf { choice -> entries.any { it.domain == choice.domain } }?.let { entry ->
         val open = rememberLinkOpener()
         val copied = stringResource(R.string.blocked_copied)
+        val isCti = entry.category == DnsWire.BlockCategory.CTI
         AlertDialog(
             onDismissRequest = { selected = null },
             title = { Text(entry.domain, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-            text = { Text(stringResource(R.string.blocked_report_body, entry.domain), fontSize = 14.sp, lineHeight = 20.sp) },
+            text = { Text(stringResource(if (isCti) R.string.cti_report_body else R.string.blocked_report_body, entry.domain), fontSize = 14.sp, lineHeight = 20.sp) },
             confirmButton = {
-                TextButton(onClick = { selected = null; open(LISTSEEK_URL + URLEncoder.encode(entry.domain, "UTF-8")) }) {
+                TextButton(onClick = { selected = null; open(if (isCti) "https://github.com/DNSBunker/CTI/issues/new?title=False%20positive%3A%20" else LISTSEEK_URL + URLEncoder.encode(entry.domain, "UTF-8")) }) {
                     Text(stringResource(R.string.blocked_report))
                 }
             },
@@ -371,6 +395,7 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
 private fun categoryLabel(category: DnsWire.BlockCategory): String = when (category) {
     DnsWire.BlockCategory.PRO -> "HaGeZi Pro"
     DnsWire.BlockCategory.TIF -> "HaGeZi TIF"
+    DnsWire.BlockCategory.CTI -> "DNSBunker CTI"
     else -> stringResource(R.string.category_short_other)
 }
 

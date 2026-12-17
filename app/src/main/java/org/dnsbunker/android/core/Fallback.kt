@@ -44,6 +44,21 @@ enum class FallbackKind(val label: String, val scheme: String, val defaultPort: 
     DOH("DoH", "https", 443), DOH3("DoH/3", "h3", 443), DOT("DoT", "tls", 853), DOQ("DoQ", "quic", 853)
 }
 
+enum class FallbackPreset(val provider: String, val host: String) {
+    ROOT("HaGeZi", "root.hagezi.org"),
+    WURZN("HaGeZi", "wurzn.hagezi.org"),
+    JUURI("HaGeZi", "juuri.hagezi.org"),
+    ROBIN_GROPPE("Robin Groppe", "dns.rbn.gr");
+
+    val spec = "https://$host/dns-query"
+
+    fun toggle(servers: List<String>): List<String> = when {
+        spec in servers -> servers - spec
+        servers.size >= FallbackServer.LIMIT -> servers
+        else -> servers + spec
+    }
+}
+
 data class FallbackServer(val kind: FallbackKind, val host: String, val port: Int, val path: String) {
     val literal: InetAddress? = localLiteral(host)
     val spec: String get() {
