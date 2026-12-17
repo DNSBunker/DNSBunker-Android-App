@@ -467,14 +467,16 @@ class DnsVpnService : VpnService() {
     private fun captive(caps: NetworkCapabilities?): Boolean = Build.VERSION.SDK_INT >= 23 && caps != null &&
         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) && !validated(caps)
 
-    private fun watchPortal(network: Network, profile: DnsSettings) {
+    private fun watchPortal(network: Network) {
         if (portalJob?.isActive == true) return
         portalJob = scope.launch {
             while (isActive && portalNetwork == network) {
                 delay(20_000)
-                if (portalNetwork != network) break
+                if (portalNetwork != network) {
+                    break
+                }
                 if (portalExpired(network)) { reconcile(); break }
-                val reachable = try { DnsClient(this@DnsVpnService, network, profile).use { it.probe() } }
+                val reachable = try { DnsClient(this@DnsVpnService, network, settings.current()).use { it.probe() } }
                     catch (c: CancellationException) { throw c } catch (_: Exception) { false }
                 if (reachable && portalNetwork == network && Build.VERSION.SDK_INT >= 23)
                     runCatching { networkManager.reportNetworkConnectivity(network, true) }
@@ -577,8 +579,8 @@ class DnsVpnService : VpnService() {
         if (pausedUntil != 0L && !paused) { settings.setPausedUntil(0); PauseAlarm.cancel(this) }
         if (paused) {
             allowSleep()
-            closeTunnel()
             resolver = null
+            closeTunnel()
             val time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(pausedUntil))
             AppState.update { it.copy(status = ProtectionStatus.PAUSED, transport = "—", pausedUntil = pausedUntil, networkDomains = emptyList(),
                 serverStatus = ServerStatus.UNKNOWN, serverMessage = null, detail = getString(R.string.paused_detail, time)) }
@@ -595,6 +597,7 @@ class DnsVpnService : VpnService() {
         val portal = captiveNet?.takeIf { !locked && profile.captiveAuto && !portalExpired(it) }
         if (portal != portalNetwork) {
             portalJob?.cancel()
+            portalJob = null
             portalNetwork = portal
             if (portal == null) PauseAlarm.cancelPortal(this)
         }
@@ -602,22 +605,22 @@ class DnsVpnService : VpnService() {
             allowSleep()
             val now = SystemClock.elapsedRealtime()
             val since = portalSince.getOrPut(portal) { now }
-            closeTunnel()
             resolver = null
+            closeTunnel()
             PauseAlarm.schedulePortal(this, since + PORTAL_LIMIT_MS)
             val until = System.currentTimeMillis() + (since + PORTAL_LIMIT_MS - now).coerceAtLeast(0)
             val time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(until))
             AppState.update { it.copy(status = ProtectionStatus.PORTAL, transport = "—", serverStatus = ServerStatus.UNKNOWN, networkDomains = emptyList(),
                 serverMessage = null, detail = getString(R.string.portal_detail, time)) }
             refreshNotification(getString(R.string.portal_notification, time))
-            watchPortal(portal, profile)
+            watchPortal(portal)
             return@withLock
         }
         val exempt = WifiPolicy.exempt(currentSsid, profile.exemptSsids, locked)
         if (exempt) {
             allowSleep()
-            closeTunnel()
             resolver = null
+            closeTunnel()
             AppState.update { it.copy(status = ProtectionStatus.WIFI_EXEMPT, transport = "—", networkDomains = emptyList(), detail = getString(R.string.wifi_exempt_detail, currentSsid)) }
             refreshNotification(getString(R.string.status_exempt))
             return@withLock
@@ -651,8 +654,12 @@ class DnsVpnService : VpnService() {
                 }
                 if (Build.VERSION.SDK_INT >= 29) builder.setMetered(caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)!=true)
                 if(intercept) {
-                    if(locked) {builder.addRoute(InetAddress.getByName("0.0.0.0"), 0);builder.addRoute(InetAddress.getByName("::"), 0)}
-                    else RoutePlan.publicRoutes.forEach {builder.addRoute(it.address,it.prefix)}
+                    if (locked) {
+                        builder.addRoute(InetAddress.getByName("0.0.0.0"), 0)
+                        builder.addRoute(InetAddress.getByName("::"), 0)
+                    } else {
+                        for (route in RoutePlan.publicRoutes) builder.addRoute(route.address, route.prefix)
+                    }
                 }
                 val newTunnel=builder.establish() ?: throw IOException("VPN consent missing")
                 val oldTunnel = tunnel
@@ -883,8 +890,8 @@ class DnsVpnService : VpnService() {
     private fun reportHealth(healthy: Boolean) {
         if (stopping) return
         if (healthy) {
-            allowSleep()
             recoveryAttempt = 0
+            allowSleep()
             if (Build.VERSION.SDK_INT >= 23) vpnNetwork?.let { networkManager.reportNetworkConnectivity(it,true) }
             AppState.update { it.copy(serverStatus = ServerStatus.OK, serverMessage = null) }
             resolver?.let(::refreshEndpoints)

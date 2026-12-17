@@ -35,6 +35,48 @@ class RecoveryRegressionTest {
         assertTrue(ANDROID_AUTO in settings.current().tunnelExclusions)
     }
 
+    @Test fun proxyOutageNeverFallsBackToSystemOrRouterDns() = runBlocking {
+        val controller = Robolectric.buildService(DnsVpnService::class.java).create()
+        val network = org.robolectric.shadows.ShadowNetwork.newInstance(51)
+        val proxy = AppProxy(AppProxy.Kind.ORBOT, "127.0.0.1", 9050)
+        val config = DnsSettings(proxy = proxy, fallbackMode = FallbackMode.SYSTEM, allowLocalPlaintext = true)
+        val failed = Fake("DoH/2 · SNI") { throw IOException("offline") }
+        val client = DnsClient(controller.get(), network, config, allowLocalDns = true, transportOverride = listOf(failed))
+        DnsCache.clear()
+        try {
+            val public = runCatching { client.resolve(DnsWire.addressQuery("example.org", 1)) }.exceptionOrNull()
+            assertEquals("No verified encrypted transport", public?.message)
+            val local = runCatching { client.resolve(DnsWire.addressQuery("nas.home.arpa", 1)) }.exceptionOrNull()
+            assertEquals("Local DNS not permitted", local?.message)
+            assertEquals(1, failed.calls)
+            assertEquals(0, org.robolectric.Shadows.shadowOf(network).boundSocketCount())
+        } finally {
+            client.close()
+            controller.destroy()
+        }
+    }
+
+    @Test fun proxyModeSkipsUdpTransportsEvenForUserDefinedServers() = runBlocking {
+        val controller = Robolectric.buildService(DnsVpnService::class.java).create()
+        val network = org.robolectric.shadows.ShadowNetwork.newInstance(52)
+        val proxy = AppProxy(AppProxy.Kind.SOCKS5, "127.0.0.1", 1080)
+        val profile = DnsSettings(proxy = proxy)
+        val servers = listOf("quic://192.0.2.1", "h3://192.0.2.1/dns-query").map { requireNotNull(FallbackServer.parse(it)) }
+        try {
+            DnsClient(controller.get(), network, profile).use { client ->
+                assertTrue(client.transportNames().all { it.startsWith("DoH/2") || it.startsWith("DoT") })
+            }
+            FallbackResolver(controller.get(), network, servers, proxy).use { resolver ->
+                val error = runCatching { resolver.resolve(DnsWire.healthQuery()) }.exceptionOrNull()
+                assertEquals("No fallback server answered", error?.message)
+                assertEquals(null, error?.cause)
+            }
+            assertEquals(0, org.robolectric.Shadows.shadowOf(network).boundSocketCount())
+        } finally {
+            controller.destroy()
+        }
+    }
+
     private fun answer(q: ByteArray): ByteArray {
         val a = DnsWire.servfail(q).apply { this[3] = 0x80.toByte(); this[7] = 1 }
         return a + byteArrayOf(0xc0.toByte(), 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 93, 184.toByte(), 216.toByte(), 34)

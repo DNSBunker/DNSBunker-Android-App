@@ -402,7 +402,7 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
             val first = ordered[index]
             val second = ordered.getOrNull(index + 1)
             index += if (second != null) 2 else 1
-            val (name, exchange) = try { race(first, second, outbound, minOf(remaining, attemptMillis)) }
+            val (name, exchange) = try { race(first, second, outbound, remaining) }
                 catch (c: CancellationException) { throw c }
                 catch (e: RaceFailure) { last = e.cause as? Exception ?: e; if (e.clock) clockError = true; continue }
             val answer=exchange.answer
@@ -431,7 +431,8 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         throw IOException("No verified encrypted transport",last)
     }
     private class RaceFailure(cause: Exception?, val clock: Boolean) : IOException("No transport answered", cause)
-    private suspend fun race(first: String, second: String?, outbound: ByteArray, timeout: Long): Pair<String, DnsExchange> {
+    private suspend fun race(first: String, second: String?, outbound: ByteArray, remaining: Long): Pair<String, DnsExchange> {
+        val timeout = minOf(remaining, attemptMillis)
         if (closed) throw IOException("DNS client closed")
         val results = Channel<Pair<String, Result<DnsExchange>>>(2)
         val retryImmediately = CompletableDeferred<Boolean>()
@@ -452,7 +453,7 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         var clock = false
         var firstFailed = false
         try {
-            val winner = withTimeoutOrNull(timeout + hedge + 1_000) {
+            val winner = withTimeoutOrNull(minOf(remaining, timeout + hedge + 1_000)) {
                 while (pending > 0) {
                     val (name, result) = select<Pair<String, Result<DnsExchange>>> {
                         shutdown.onAwait { throw IOException("Network changed") }
