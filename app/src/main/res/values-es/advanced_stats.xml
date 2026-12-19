@@ -1,0 +1,12 @@
+<resources>
+    <string name="advanced_stats_title">Estadísticas avanzadas</string>
+    <string name="advanced_stats_privacy">Compara los tiempos y las fuentes de las respuestas DNS. Solo se guardan en memoria los totales y tiempos, sin dominios. Al desactivar esta opción se borran estos datos.</string>
+    <string name="advanced_stats_empty">Esperando la primera consulta DNS.</string>
+    <string name="advanced_stats_totals">Respondidas %1$s · Fallidas %2$s</string>
+    <string name="advanced_stats_share">Porcentaje de respuestas por fuente</string>
+    <string name="advanced_stats_cache">Caché local</string>
+    <string name="advanced_stats_fallback">DNS alternativo</string>
+    <string name="advanced_stats_router">DNS de la red local</string>
+    <string name="advanced_stats_counts">Respondidas %1$s · Bloqueadas %2$s</string>
+    <string name="advanced_stats_times">Media %1$s · Máximo %2$s</string>
+</resources>

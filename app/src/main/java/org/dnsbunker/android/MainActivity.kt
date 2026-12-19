@@ -56,7 +56,8 @@ class MainActivity : ComponentActivity() {
     private var wifiLookup: ConnectivityManager.NetworkCallback? = null
 
     private val vpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK && !privateDnsConflict()) sendVpn(DnsVpnService.ACTION_START)
+        if (result.resultCode == Activity.RESULT_OK) prepareVpn(requestConsent = false)
+        else Toast.makeText(this, R.string.vpn_error_detail, Toast.LENGTH_LONG).show()
     }
 
     private val alwaysOnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -92,7 +93,10 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         pendingNetwork = savedInstanceState?.getParcelable<Network>("pendingNetwork")
         settings = UserSettings(this)
-        BlockedLog.enabled = settings.current().rememberBlocked
+        settings.current().let {
+            BlockedLog.enabled = it.rememberBlocked
+            org.dnsbunker.android.core.AdvancedStats.setEnabled(it.advancedStats)
+        }
         if (Build.VERSION.SDK_INT >= 28) {
             for (key in listOf("private_dns_mode", "private_dns_specifier")) {
                 runCatching { contentResolver.registerContentObserver(Settings.Global.getUriFor(key), false, dnsObserver) }
@@ -111,8 +115,12 @@ class MainActivity : ComponentActivity() {
             addTrustedWifi = { addCurrentWifi("trusted") },
             removeTrustedWifi = { name -> change { it.copy(trustedLocalDnsSsids = it.trustedLocalDnsSsids - name) } },
             openBatterySettings = {
-                launch(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")),
-                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                if (Build.VERSION.SDK_INT >= 23) {
+                    launch(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")),
+                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                } else {
+                    launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")), Intent(Settings.ACTION_SETTINGS))
+                }
             },
             openPrivateDnsSettings = { launch(Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS)) },
             openCaptivePortal = { launch(Intent(Settings.ACTION_WIFI_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
@@ -137,10 +145,17 @@ class MainActivity : ComponentActivity() {
             installUpdate = ::installUpdate,
             openDateSettings = { launch(Intent(Settings.ACTION_DATE_SETTINGS), Intent(Settings.ACTION_SETTINGS)) },
             openVpnSettings = { openAlwaysOnSettings() },
+            openLockdownSettings = ::openLockdownSettings,
             runDiagnostics = { sendVpn(DnsVpnService.ACTION_DIAGNOSTICS) },
             pause = { minutes -> sendVpn(DnsVpnService.ACTION_PAUSE, minutes) },
             resume = { sendVpn(DnsVpnService.ACTION_RESUME) },
-            setExcludedApps = { apps -> change { it.copy(excludedApps = apps) } },
+            setExcludedApps = { apps -> change { it.withExclusions(apps) } },
+            setCompatibilityApps = { apps -> change { it.copy(compatibilityApps = apps) } },
+            setTransportSelection = { selection -> change { it.copy(transportSelection = selection) } },
+            setAdvancedStats = { enabled ->
+                org.dnsbunker.android.core.AdvancedStats.setEnabled(enabled)
+                settings.update { it.copy(advancedStats = enabled) }
+            },
             setRememberBlocked = { enabled -> BlockedLog.enabled = enabled; change { it.copy(rememberBlocked = enabled) } },
             setCaptiveAuto = { enabled -> change { it.copy(captiveAuto = enabled) } },
             setAndroidAuto = { enabled -> change { it.withAndroidAuto(enabled) } },
@@ -215,7 +230,7 @@ class MainActivity : ComponentActivity() {
         val background = Build.VERSION.SDK_INT < 29 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
         AppState.update { it.copy(batteryExempt = Build.VERSION.SDK_INT < 23 || power.isIgnoringBatteryOptimizations(packageName),
-            lockdown = locked ?: it.lockdown, privateDnsStrict = privateDns, privateDnsHost = host, wifiLocationReady = location, backgroundLocation = background) }
+            lockdown = locked ?: (it.status != ProtectionStatus.OFF && it.lockdown), privateDnsStrict = privateDns, privateDnsHost = host, wifiLocationReady = location, backgroundLocation = background) }
     }
 
     private fun checkUpdates(force: Boolean) {
@@ -267,12 +282,16 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_LONG).show()
     }
 
+    internal fun openLockdownSettings() {
+        if (Build.VERSION.SDK_INT >= 24) launch(Intent(Settings.ACTION_VPN_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS))
+    }
+
     internal fun openAlwaysOnSettings(requestConsent: Boolean = true) {
         if (Build.VERSION.SDK_INT < 24 || privateDnsConflict()) return
         try {
             val consent = VpnService.prepare(this)
             when {
-                consent == null -> launch(Intent(Settings.ACTION_VPN_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                consent == null -> openLockdownSettings()
                 requestConsent -> alwaysOnConsent.launch(consent)
                 else -> Toast.makeText(this, R.string.vpn_consent_needed, Toast.LENGTH_LONG).show()
             }
@@ -303,11 +322,15 @@ class MainActivity : ComponentActivity() {
         else prepareVpn()
     }
 
-    private fun prepareVpn() {
+    internal fun prepareVpn(requestConsent: Boolean = true) {
         if (privateDnsConflict()) return
         try {
             val intent = VpnService.prepare(this)
-            if (intent == null) sendVpn(DnsVpnService.ACTION_START) else vpnConsent.launch(intent)
+            when {
+                intent == null -> sendVpn(DnsVpnService.ACTION_START)
+                requestConsent -> vpnConsent.launch(intent)
+                else -> Toast.makeText(this, R.string.vpn_error_detail, Toast.LENGTH_LONG).show()
+            }
         } catch (_: RuntimeException) {
             AppState.update { it.copy(status = ProtectionStatus.ERROR, detail = getString(R.string.vpn_error_detail)) }
         }
@@ -321,7 +344,8 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshVpnIfRunning() {
         val status = AppState.snapshot.value.status
-        if (status != ProtectionStatus.OFF && status != ProtectionStatus.ERROR) sendVpn(DnsVpnService.ACTION_REFRESH)
+        if (status == ProtectionStatus.OFF || status == ProtectionStatus.ERROR && !settings.protectionWanted()) return
+        sendVpn(DnsVpnService.ACTION_REFRESH)
     }
 
     @Suppress("DEPRECATION")

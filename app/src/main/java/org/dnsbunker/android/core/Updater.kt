@@ -115,36 +115,69 @@ object Updater {
     internal fun automaticCheckDue(last: Long, now: Long): Boolean =
         last <= 0 || last > now || now - last >= TimeUnit.DAYS.toMillis(1)
 
+    internal fun retryDue(lastFailure: Long, now: Long): Boolean =
+        lastFailure <= 0 || lastFailure > now || now - lastFailure >= TimeUnit.MINUTES.toMillis(15)
+
+    private fun cachedRelease(settings: UserSettings): Release? {
+        val tag = settings.updateTag() ?: return null
+        val version = tag.removePrefix("v")
+        if (!validVersion(version) || !newer(version, currentVersion())) return null
+        val name = "DNSBunker-$version.apk"
+        return Release(version, name, assetUrl(tag, name), assetUrl(tag, "SHA256SUMS"), settings.updateNotes())
+    }
+
+    private fun showRelease(release: Release?) {
+        available = release
+        AppState.update {
+            it.copy(updateState = if (release == null) UpdateState.LATEST else UpdateState.AVAILABLE,
+                updateVersion = release?.version, updateNotes = release?.notes)
+        }
+    }
+
     internal suspend fun check(
         settings: UserSettings,
         force: Boolean = false,
         fetch: suspend () -> Release? = { fetchRelease(client(settings.proxy())) }
     ): Release? {
         val previous: UpdateState
+        val restore: Release?
         while (true) {
             val state = AppState.snapshot.value
             if (state.updateState.busy) return null
-            if (!force && (!settings.updateCheckEnabled() ||
-                    !automaticCheckDue(settings.lastUpdateCheck(), System.currentTimeMillis()))) return null
+            if (!force && !settings.updateCheckEnabled()) return null
+            val now = System.currentTimeMillis()
+            val due = force || (automaticCheckDue(settings.lastUpdateCheck(), now) && retryDue(settings.lastUpdateFailure(), now))
+            val cached = if (!due && available == null && state.updateState == UpdateState.IDLE) cachedRelease(settings) else null
+            if (!due && cached == null) return null
             if (AppState.snapshot.compareAndSet(state, state.copy(updateState = UpdateState.CHECKING))) {
+                restore = cached
                 previous = state.updateState
                 break
             }
         }
+        if (restore != null) {
+            showRelease(restore)
+            return restore
+        }
         try {
             val release = fetch()
-            settings.setLastUpdateCheck(System.currentTimeMillis())
-            available = release
-            AppState.update {
-                it.copy(updateState = if (release == null) UpdateState.LATEST else UpdateState.AVAILABLE,
-                    updateVersion = release?.version, updateNotes = release?.notes)
+            val tag = release?.let {
+                val name = "DNSBunker-${it.version}.apk"
+                listOf("v${it.version}", it.version).firstOrNull { tag ->
+                    matchesAsset(it.apkUrl, tag, name) && matchesAsset(it.sumsUrl, tag, "SHA256SUMS")
+                }
             }
+            settings.recordUpdateCheck(System.currentTimeMillis(), tag, if (tag != null) release.notes else null)
+            showRelease(release)
             return release
         } catch (cancelled: CancellationException) {
             AppState.update { it.copy(updateState = previous) }
             throw cancelled
         } catch (_: Exception) {
-            AppState.update { it.copy(updateState = if (force) UpdateState.FAILED else previous) }
+            settings.recordUpdateFailure(System.currentTimeMillis())
+            val cached = if (!force && available == null && previous == UpdateState.IDLE) cachedRelease(settings) else null
+            if (cached != null) showRelease(cached)
+            else AppState.update { it.copy(updateState = if (force) UpdateState.FAILED else previous) }
             return null
         }
     }
@@ -158,7 +191,7 @@ object Updater {
         }
         if (json.optBoolean("draft") || json.optBoolean("prerelease")) return@withContext null
         val version = json.getString("tag_name").removePrefix("v")
-        if (!Regex("[0-9]+(\\.[0-9]+){1,3}").matches(version) || !newer(version, currentVersion())) {
+        if (!validVersion(version) || !newer(version, currentVersion())) {
             return@withContext null
         }
         val apkName = "DNSBunker-$version.apk"
@@ -182,8 +215,12 @@ object Updater {
         release
     }
 
-    internal fun matchesAsset(url: String?, tag: String, name: String): Boolean =
-        url == "https://github.com/DNSBunker/DNSBunker-Android-App/releases/download/$tag/$name"
+    private fun validVersion(version: String): Boolean = Regex("[0-9]+(\\.[0-9]+){1,3}").matches(version)
+
+    private fun assetUrl(tag: String, name: String): String =
+        "https://github.com/DNSBunker/DNSBunker-Android-App/releases/download/$tag/$name"
+
+    internal fun matchesAsset(url: String?, tag: String, name: String): Boolean = url == assetUrl(tag, name)
 
     fun versionCode(version: String): Int {
         val parts = version.split('.').map { it.toIntOrNull() ?: 0 }
@@ -269,7 +306,8 @@ object Updater {
     fun canInstall(context: Context): Boolean = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
 
     fun installPermissionIntent(context: Context): Intent =
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        (if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+        else Intent(Settings.ACTION_SECURITY_SETTINGS)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun install(context: Context, apk: File) {
         val installer = context.packageManager.packageInstaller
@@ -279,14 +317,19 @@ object Updater {
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            session.openWrite("base.apk", 0, apk.length()).use { output ->
-                apk.inputStream().use { it.copyTo(output) }
-                session.fsync(output)
+        try {
+            installer.openSession(id).use { session ->
+                session.openWrite("base.apk", 0, apk.length()).use { output ->
+                    apk.inputStream().use { it.copyTo(output) }
+                    session.fsync(output)
+                }
+                val callback = Intent(context, UpdateReceiver::class.java).setPackage(context.packageName)
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+                session.commit(PendingIntent.getBroadcast(context, id, callback, flags).intentSender)
             }
-            val callback = Intent(context, UpdateReceiver::class.java).setPackage(context.packageName)
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-            session.commit(PendingIntent.getBroadcast(context, id, callback, flags).intentSender)
+        } catch (error: Exception) {
+            runCatching { installer.abandonSession(id) }
+            throw error
         }
     }
 }

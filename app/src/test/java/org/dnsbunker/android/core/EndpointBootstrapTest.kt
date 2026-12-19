@@ -1,6 +1,13 @@
 package org.dnsbunker.android.core
 
 import java.net.InetAddress
+import java.io.Closeable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,5 +48,40 @@ class EndpointBootstrapTest {
         var calls = 0
         DnsEndpoint.adopt((1..10).map { ip("151.101.0.$it") }) { calls++; false }
         assertEquals(4, calls)
+    }
+
+    @Test fun staleBootstrapDoesNotOpenAnyConnection() {
+        reset()
+        val before = current()
+        assertFalse(DnsEndpoint.adopt(listOf(ip("151.101.1.1")), { false }) { error("stale connection") })
+        assertEquals(before, current())
+    }
+
+    @Test fun switchingRoutesStopsFurtherVerificationAndDiscardsResults() {
+        for (size in 1..2) {
+            reset()
+            val before = current()
+            var checks = 0
+            val found = (1..size).map { ip("151.101.1.$it") }
+            assertFalse(DnsEndpoint.adopt(found, { checks == 0 }) { checks++; true })
+            assertEquals(1, checks)
+            assertEquals(before, current())
+        }
+    }
+
+    @Test fun cancellingDiagnosisClosesBlockingResourcesImmediately() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val closed = CountDownLatch(1)
+        val check = launch {
+            ServerCheck.cancellableCheck { pending ->
+                pending.track(Closeable { closed.countDown() })
+                started.complete(Unit)
+                closed.await(5, TimeUnit.SECONDS)
+            }
+        }
+        withTimeout(3_000) { started.await() }
+        check.cancel()
+        assertTrue(closed.await(2, TimeUnit.SECONDS))
+        check.join()
     }
 }

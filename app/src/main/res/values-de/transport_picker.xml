@@ -1,0 +1,19 @@
+<resources>
+    <string name="transport_picker_title">DNS-Protokolle und Serverkennung</string>
+    <string name="transport_picker_auto">Automatisch</string>
+    <string name="transport_picker_required">Wähle mindestens ein verfügbares Protokoll.</string>
+    <string name="transport_picker_scope">Diese Auswahl gilt für DNSBunker. Eigene Ersatzserver und der manuelle HTTPS-Proxytest sind davon unabhängig.</string>
+    <string name="transport_picker_reset">Automatik wiederherstellen</string>
+    <string name="transport_picker_protocols">Erlaubte Protokolle</string>
+    <string name="transport_picker_proxy">Der Proxy unterstützt nur DoH/2 und DoT. Andere Einstellungen bleiben gespeichert.</string>
+    <string name="transport_picker_native">QUIC ist auf diesem Gerät nicht verfügbar.</string>
+    <string name="transport_picker_identity">Serverkennung</string>
+    <string name="transport_picker_certificate">Das TLS-Zertifikat wird immer geprüft. Die IP-Variante kann helfen, wenn ein Netzwerk Servernamen blockiert.</string>
+    <string name="transport_picker_sni">Nur Servername (SNI)</string>
+    <string name="transport_picker_ip">Nur direkte IP</string>
+    <string name="transport_picker_proxy_blocked">Erlaube zuerst DoH/2 oder DoT, um einen Proxy zu verwenden.</string>
+    <string name="compatibility_title">Kompatibilitätsmodus</string>
+    <string name="compatibility_body">Installierte Apps für Auto, Smartwatch und Bildschirmübertragung gemeinsam ausnehmen.</string>
+    <string name="compatibility_consent">Die folgenden Apps umgehen DNSBunker. Ihr DNS kann unverschlüsselt sein. Beim Ausschalten bleiben manuelle Ausnahmen bestehen.</string>
+    <string name="compatibility_empty">Keine passenden Begleit-Apps gefunden. Du kannst Apps weiterhin einzeln auswählen.</string>
+</resources>

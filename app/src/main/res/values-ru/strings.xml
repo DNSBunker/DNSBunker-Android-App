@@ -47,7 +47,7 @@
     <string name="padding_body">Дополнение EDNS округляет размер запросов до блоков по 128 байт. Доменные имена оно не скрывает.</string>
     <string name="watchdog_body">Периодически проверять DNS и пытаться восстановить соединение при сбоях.</string>
     <string name="encrypted_only_title">Автоматический выбор защищённого DNS</string>
-    <string name="encrypted_only_body">Приложение выбирает DoH/2, DoH/3, DoT или DoQ по доступности и времени отклика в этой сети. При подключении по имени хоста или IP-адресу оно всегда проверяет сертификат dnsbunker.org.</string>
+    <string name="encrypted_only_body">DNSBunker выбирает из разрешённых протоколов (DoH/2, DoH/3, DoT или DoQ) по доступности и времени ответа. В режимах IP и SNI проверяется сертификат dnsbunker.org.</string>
     <string name="privacy_title">Минимум данных на устройстве</string>
     <string name="privacy_body">Без рекламы, трекеров и учётной записи. Настройки остаются на устройстве. Соединения с DNSBunker зашифрованы.</string>
     <string name="channel">Защита DNS</string>
@@ -86,9 +86,11 @@
     <string name="resilience_info">HTTP/3 и DoQ используют QUIC. При блокировке UDP остаётся HTTPS через TCP/443. IP-соединение без SNI имени помогает при некоторых блокировках SNI, но не обходит блокировку IP или необходимость входа в Wi-Fi.</string>
     <string name="protocol_ready">Доступен</string>
     <string name="protocol_failed">Недоступен</string>
+    <string name="diagnostics_summary">Доступные способы · %1$d/%2$d</string>
+    <string name="diagnostics_help">Достаточно одного рабочего способа. IP использует известный адрес. SNI передаёт имя сервера при установке соединения TLS.</string>
     <string name="run_diagnostics">Проверить способы подключения</string>
     <string name="captive_title">Требуется вход в сеть Wi-Fi</string>
-    <string name="captive_body">Откройте вход в Wi-Fi Android. Если страница входа не загружается, включите в настройках «Разрешать страницы входа Wi-Fi» или ненадолго приостановите защиту.</string>
+    <string name="captive_body">Откройте страницу входа в Wi-Fi в Android. Если она не загружается, проверьте настройки входа в DNSBunker. Не приостанавливайте защиту в публичных сетях.</string>
     <string name="open_captive">Открыть настройки Wi-Fi</string>
     <string name="privacy_policy">Политика конфиденциальности</string>
     <string name="terms">Условия использования</string>
@@ -230,10 +232,10 @@
         <item quantity="other">%d приложения используют обычный DNS</item>
     </plurals>
     <string name="status_portal">Вход в Wi-Fi</string>
-    <string name="portal_detail">Эта сеть Wi-Fi требует входа. До этого DNSBunker не вмешивается, но не дольше чем до %1$s, а затем сам снова включает защиту.</string>
-    <string name="portal_notification">Вход в Wi-Fi: защита приостановлена не дольше чем до %1$s</string>
+    <string name="portal_detail">Только системное приложение для входа в сеть получает дополнительное исключение до %1$s. Остальные защищённые DNS-запросы блокируются на время входа.</string>
+    <string name="portal_notification">Исключение для входа в Wi-Fi действует до %1$s</string>
     <string name="captive_auto_title">Разрешать страницы входа Wi-Fi</string>
-    <string name="captive_auto_body">Распознаёт страницы входа в отелях, поездах, кафе или магазинах и позволяет им загрузиться без DNSBunker не дольше 10 минут. Защита включается автоматически, как только Wi-Fi разблокирован.</string>
+    <string name="captive_auto_body">Исключает системное приложение для входа в Wi-Fi до завершения входа, максимум на 10 минут. Ранее настроенные исключения сохраняются.</string>
     <string name="about_title">Что делает DNSBunker?</string>
     <string name="about_ads_title">Меньше рекламы и слежки</string>
     <string name="about_ads_body">Рекламные и следящие адреса из списка HaGeZi Pro просто не открываются: в приложениях, играх и браузере. Это также экономит трафик и заряд.</string>
@@ -289,6 +291,14 @@
     <string name="proxy_title">Прокси приложения</string>
     <string name="proxy_port">Порт</string>
     <string name="proxy_off">Без прокси приложения</string>
+    <string name="proxy_test">Проверить прокси</string>
+    <string name="proxy_test_running">Проверка прокси…</string>
+    <string name="proxy_test_ok">DNSBunker ответил по HTTPS через этот прокси.</string>
+    <string name="proxy_test_unreachable">Прокси недоступен. Проверьте адрес и порт и убедитесь, что прокси запущен.</string>
+    <string name="proxy_test_timeout">Время ожидания истекло. Проверьте подключение и повторите попытку.</string>
+    <string name="proxy_test_tls">Ошибка проверки TLS. Проверьте время на устройстве и настройки прокси.</string>
+    <string name="proxy_test_tunnel">Не удалось открыть туннель. Проверьте тип прокси и используйте прокси без авторизации.</string>
+    <string name="proxy_test_dns">DNSBunker не вернул корректный DNS-ответ по HTTPS. Повторите попытку позже.</string>
     <string name="proxy_invalid">Введите IPv4 и порт от 1 до 65535.</string>
     <string name="proxy_busy">Дождитесь окончания обновления.</string>
     <string name="proxy_scope">DNSBunker использует прокси для DoH, DoT, диагностики и обновлений. Резервные серверы работают только через DoH и DoT. Прямой DNS, DNS роутера и QUIC отключены. При сбое прокси защищённые запросы не проходят. Другие приложения сохраняют свои соединения. Используйте прокси без авторизации.</string>
@@ -296,4 +306,9 @@
     <string name="orbot_open">Открыть Orbot</string>
     <string name="orbot_get">Скачать Orbot</string>
     <string name="lockdown_warning">Оставьте «Блокировать соединения без VPN» выключенным. DNSBunker фильтрует DNS. Эта блокировка Android может отключить интернет, в том числе для исключённых приложений. Постоянный VPN работает и без неё.</string>
+    <string name="portal_end">Завершить исключение</string>
+    <string name="tether_title">Защищены ли устройства при раздаче интернета по Wi-Fi или USB?</string>
+    <string name="tether_body">Обычно Android направляет трафик подключённых устройств в обход VPN. Настройте DNSBunker на каждом устройстве. В Android 9 и новее укажите dnsbunker.org как имя сервера частного DNS, если VPN приложения на этом устройстве выключен.</string>
+    <string name="filter_all">Все</string>
+    <string name="filter_excluded">Только исключения (%1$d)</string>
 </resources>

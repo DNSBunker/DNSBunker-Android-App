@@ -1,0 +1,12 @@
+<resources>
+    <string name="advanced_stats_title">Advanced statistics</string>
+    <string name="advanced_stats_privacy">Compare DNS response times and sources. Only totals and timings stay in memory. No domains are recorded here. Turning this off clears these figures.</string>
+    <string name="advanced_stats_empty">Waiting for the first DNS query.</string>
+    <string name="advanced_stats_totals">Answered %1$s · Failed %2$s</string>
+    <string name="advanced_stats_share">Share of all answered queries by source</string>
+    <string name="advanced_stats_cache">Local cache</string>
+    <string name="advanced_stats_fallback">Fallback DNS</string>
+    <string name="advanced_stats_router">Local network DNS</string>
+    <string name="advanced_stats_counts">Answered %1$s · Blocked %2$s</string>
+    <string name="advanced_stats_times">Average %1$s · Peak %2$s</string>
+</resources>

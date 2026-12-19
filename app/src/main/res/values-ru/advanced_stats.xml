@@ -1,0 +1,12 @@
+<resources>
+    <string name="advanced_stats_title">Расширенная статистика</string>
+    <string name="advanced_stats_privacy">Сравнивайте время и источники ответов DNS. В оперативной памяти остаются только счётчики и время ответа, без доменных имён. При отключении эти данные удаляются.</string>
+    <string name="advanced_stats_empty">Ожидание первого DNS-запроса.</string>
+    <string name="advanced_stats_totals">Ответов %1$s · Ошибок %2$s</string>
+    <string name="advanced_stats_share">Доля каждого источника в общем числе ответов</string>
+    <string name="advanced_stats_cache">Локальный кеш</string>
+    <string name="advanced_stats_fallback">Резервный DNS</string>
+    <string name="advanced_stats_router">DNS локальной сети</string>
+    <string name="advanced_stats_counts">Ответов %1$s · Блокировок %2$s</string>
+    <string name="advanced_stats_times">В среднем %1$s · Максимум %2$s</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+    <string name="transport_picker_title">Протоколы DNS и адрес сервера</string>
+    <string name="transport_picker_auto">Автоматически</string>
+    <string name="transport_picker_required">Выберите хотя бы один доступный протокол.</string>
+    <string name="transport_picker_scope">Выбор относится к DNSBunker. Резервные серверы и проверка прокси по HTTPS работают независимо.</string>
+    <string name="transport_picker_reset">Восстановить автоматический выбор</string>
+    <string name="transport_picker_protocols">Разрешённые протоколы</string>
+    <string name="transport_picker_proxy">Прокси поддерживает только DoH/2 и DoT. Остальные настройки сохраняются.</string>
+    <string name="transport_picker_native">QUIC недоступен на этом устройстве.</string>
+    <string name="transport_picker_identity">Адрес сервера</string>
+    <string name="transport_picker_certificate">Сертификат TLS проверяется всегда. Прямой IP может помочь при блокировке имён серверов.</string>
+    <string name="transport_picker_sni">Только имя сервера (SNI)</string>
+    <string name="transport_picker_ip">Только прямой IP</string>
+    <string name="transport_picker_proxy_blocked">Перед включением прокси разрешите DoH/2 или DoT.</string>
+    <string name="compatibility_title">Режим совместимости</string>
+    <string name="compatibility_body">Исключить приложения автомобиля, часов и трансляции экрана.</string>
+    <string name="compatibility_consent">Эти приложения обходят DNSBunker. Их DNS может быть незашифрованным. При выключении сохраняются ручные исключения.</string>
+    <string name="compatibility_empty">Подходящие приложения не найдены. Можно добавить исключения вручную.</string>
+</resources>

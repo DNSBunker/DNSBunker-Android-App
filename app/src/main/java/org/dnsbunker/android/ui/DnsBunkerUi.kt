@@ -169,6 +169,7 @@ data class ScreenActions(
     val openPrivateDnsSettings: () -> Unit,
     val openCaptivePortal: () -> Unit,
     val openVpnSettings: () -> Unit,
+    val openLockdownSettings: () -> Unit,
     val openDateSettings: () -> Unit,
     val openLocationSettings: () -> Unit,
     val allowBackgroundLocation: () -> Unit,
@@ -178,6 +179,9 @@ data class ScreenActions(
     val runDiagnostics: () -> Unit,
     val pause: (Int) -> Unit,
     val resume: () -> Unit,
+    val setCompatibilityApps: (Set<String>) -> Unit,
+    val setAdvancedStats: (Boolean) -> Unit,
+    val setTransportSelection: (org.dnsbunker.android.core.TransportSelection) -> Unit,
     val setExcludedApps: (Set<String>) -> Unit,
     val setRememberBlocked: (Boolean) -> Unit,
     val setCaptiveAuto: (Boolean) -> Unit,
@@ -295,7 +299,7 @@ private fun ProtectionPage(status: RuntimeSnapshot, proxy: AppProxy?, actions: S
     StatusHero(status, onConnect, actions.reconnect, onPause = { showPause = true }, onResume = actions.resume, onPortal = actions.openCaptivePortal)
     if (status.lockdown) BunkerCard {
         Hint(stringResource(R.string.lockdown_warning), warning())
-        OutlinedButton(onClick = actions.openVpnSettings) { Text(stringResource(R.string.pdns_open)) }
+        OutlinedButton(onClick = actions.openLockdownSettings) { Text(stringResource(R.string.pdns_open)) }
     }
     if (proxy != null) BunkerCard {
         Text(stringResource(R.string.proxy_title) + " · " + proxy.label)
@@ -404,7 +408,7 @@ private fun StatusHero(status: RuntimeSnapshot, onConnect: () -> Unit, onReconne
                 Text(stringResource(R.string.open_captive), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
             TextButton(onClick = onResume, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(stringResource(R.string.resume)) }
+                colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(stringResource(R.string.portal_end)) }
         } else if (status.status == ProtectionStatus.PAUSED) {
             Button(onClick = onResume, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
@@ -553,13 +557,14 @@ internal fun Hint(text: String, color: Color = MaterialTheme.colorScheme.onSurfa
 
 @Composable
 private fun StatisticsPage(status: RuntimeSnapshot, settings: DnsSettings, actions: ScreenActions) {
-    val diagnostics = actions.runDiagnostics
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     var reset by remember { mutableStateOf(false) }
     val number = NumberFormat.getIntegerInstance()
     PageTitle(stringResource(R.string.statistics_title), stringResource(R.string.session_only))
     Impact(status)
     BlockedDomainsCard(settings.rememberBlocked, actions.setRememberBlocked)
     ActivityChart(status)
+    AdvancedStatsCard(settings.advancedStats, actions.setAdvancedStats)
     Metrics(
         stringResource(R.string.failure_count) to number.format(status.failures),
         stringResource(R.string.watchdog) to number.format(status.reconnects),
@@ -570,16 +575,38 @@ private fun StatisticsPage(status: RuntimeSnapshot, settings: DnsSettings, actio
         InfoLine(stringResource(R.string.connect_latency), status.lastSetupMillis?.let { stringResource(R.string.latency_value, it) } ?: "—")
         InfoLine(stringResource(R.string.wall_latency), status.lastLatencyMillis?.let { stringResource(R.string.latency_value, it) } ?: "—")
         InfoLine(stringResource(R.string.cache_hits), number.format(status.cacheHits))
-        if (BuildConfig.DEBUG) {
-            status.protocolHealth.sortedBy { it.name }.forEach { protocol ->
-                InfoLine(protocol.name + " · " + stringResource(R.string.warm_latency),
-                    if (protocol.ready) protocol.latencyMillis?.let { stringResource(R.string.latency_value, it) } ?: stringResource(R.string.protocol_ready)
-                    else stringResource(R.string.protocol_failed))
-            }
-            OutlinedButton(onClick = diagnostics, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.run_diagnostics)) }
-        }
         Hint(stringResource(R.string.latency_explainer))
-        Hint(stringResource(R.string.resilience_info))
+        if (status.canDiagnose || status.diagnosticsRunning) {
+            OutlinedButton(onClick = {
+                showDiagnostics = true
+                actions.runDiagnostics()
+            }, enabled = status.canDiagnose, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (status.diagnosticsRunning) R.string.fallback_test_running else R.string.run_diagnostics))
+            }
+            if (status.diagnosticsRunning) {
+                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else if (status.protocolHealth.isNotEmpty()) {
+                val paths = status.protocolHealth
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { showDiagnostics = !showDiagnostics }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.diagnostics_summary, paths.count { it.ready }, paths.size),
+                        modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Icon(if (showDiagnostics) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                }
+                if (showDiagnostics) {
+                    Hint(stringResource(R.string.diagnostics_help))
+                    Text(stringResource(R.string.warm_latency), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    paths.sortedWith(compareByDescending<org.dnsbunker.android.core.ProtocolHealth> { it.ready }.thenBy { it.name }).forEach { path ->
+                        InfoLine(path.name, when {
+                            !path.ready -> stringResource(R.string.protocol_failed)
+                            path.latencyMillis != null -> stringResource(R.string.latency_value, path.latencyMillis)
+                            else -> stringResource(R.string.protocol_ready)
+                        })
+                    }
+                    if (settings.proxy == null) Hint(stringResource(R.string.resilience_info))
+                }
+            }
+        }
     }
     BunkerCard {
         Hint(stringResource(R.string.statistics_body))
@@ -701,12 +728,14 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
             SwitchRow(stringResource(R.string.captive_auto_title), stringResource(R.string.captive_auto_body), settings.captiveAuto, actions.setCaptiveAuto)
         }
         RowDivider()
+        TransportPicker(settings.transportSelection, settings.proxy != null, actions.setTransportSelection)
+        RowDivider()
         ExpandableRow(stringResource(R.string.encrypted_only_title), stringResource(R.string.encrypted_only_body))
         RowDivider()
         LinkRow(stringResource(R.string.proxy_title), settings.proxy?.label ?: stringResource(R.string.proxy_off)) { showProxy = true }
         if (settings.proxy != null) Hint(stringResource(R.string.proxy_scope))
         RowDivider()
-        LinkRow(stringResource(R.string.fallback_title), fallbackSummary(settings), highlight = settings.fallbackMode == org.dnsbunker.android.core.FallbackMode.SYSTEM) {
+        LinkRow(stringResource(R.string.fallback_title), fallbackSummary(settings), highlight = settings.effectiveFallbackMode == org.dnsbunker.android.core.FallbackMode.SYSTEM) {
             showFallback = true
         }
         RowDivider()
@@ -750,9 +779,11 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
 
     SectionCard(stringResource(R.string.section_apps)) {
         val context = LocalContext.current
-        if (remember(context) { installed(context, ANDROID_AUTO) } || ANDROID_AUTO in settings.excludedApps) {
+        CompatibilityMode(settings.compatibilityApps, status.lockdown, actions.setCompatibilityApps)
+        RowDivider()
+        if (remember(context) { installed(context, ANDROID_AUTO) } || ANDROID_AUTO in settings.appExclusions) {
             SwitchRow(stringResource(R.string.apps_auto_action), stringResource(R.string.apps_auto_hint),
-                ANDROID_AUTO in settings.excludedApps, actions.setAndroidAuto)
+                ANDROID_AUTO in settings.appExclusions, actions.setAndroidAuto)
             RowDivider()
         }
         val count = settings.tunnelExclusions.size
@@ -807,6 +838,8 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         ExpandableRow(stringResource(R.string.about_title), aboutText())
         RowDivider()
         ExpandableRow(stringResource(R.string.protection_scope), stringResource(R.string.scope_notice))
+        RowDivider()
+        ExpandableRow(stringResource(R.string.tether_title), stringResource(R.string.tether_body))
         RowDivider()
         ExpandableRow(stringResource(R.string.privacy_title), stringResource(R.string.privacy_body))
         RowDivider()
@@ -873,10 +906,10 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         dismissButton = { TextButton(onClick = { confirmBattery = false }) { Text(stringResource(R.string.cancel)) } },
     )
     if (showLicenses) LicensesDialog { showLicenses = false }
-    if (showApps) AppPickerDialog(settings.excludedApps, status.lockdown, settings.proxy?.kind == AppProxy.Kind.ORBOT,
+    if (showApps) AppPickerDialog(settings.appExclusions, status.lockdown, settings.proxy?.kind == AppProxy.Kind.ORBOT,
         onDone = { actions.setExcludedApps(it); showApps = false }, onDismiss = { showApps = false })
     if (showPrivateDns) PrivateDnsHelperDialog(actions.openPrivateDnsSettings) { showPrivateDns = false }
-    if (showProxy) ProxyDialog(settings.proxy, status.updateState.busy, actions.openOrbot, actions.setProxy) { showProxy = false }
+    if (showProxy) ProxyDialog(settings.proxy, status.updateState.busy, settings.transportSelection.compatible(true, org.dnsbunker.android.core.NativeQuic.available), actions.openOrbot, actions.setProxy) { showProxy = false }
     if (showFallback) FallbackDialog(settings.proxy != null, settings.fallbackMode, settings.fallbackServers, status, actions.testFallback,
         onSave = { mode, servers -> actions.setFallback(mode, servers); showFallback = false }, onDismiss = { showFallback = false })
 }
@@ -941,7 +974,7 @@ private fun TextRow(title: String, description: String) {
 }
 
 @Composable
-private fun LinkRow(title: String, description: String?, highlight: Boolean = false, onClick: () -> Unit) {
+internal fun LinkRow(title: String, description: String?, highlight: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)

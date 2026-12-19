@@ -47,7 +47,7 @@
     <string name="padding_body">EDNS-Padding gleicht Anfragegrößen in 128-Byte-Schritten an. Domainnamen werden dadurch nicht verborgen.</string>
     <string name="watchdog_body">DNS-Auflösung regelmäßig prüfen und bei Verbindungsfehlern eine Wiederherstellung versuchen.</string>
     <string name="encrypted_only_title">Automatische Auswahl für verschlüsseltes DNS</string>
-    <string name="encrypted_only_body">Die App wählt je nach Erreichbarkeit und Antwortzeit in diesem Netzwerk automatisch DoH/2, DoH/3, DoT oder DoQ. Ob über Hostname oder IP-Adresse, sie prüft immer das Zertifikat für dnsbunker.org.</string>
+    <string name="encrypted_only_body">DNSBunker wählt aus den erlaubten Protokollen (DoH/2, DoH/3, DoT oder DoQ) nach Erreichbarkeit und Antwortzeit. Sowohl bei IP als auch bei SNI prüft die App das Zertifikat für dnsbunker.org.</string>
     <string name="privacy_title">Datensparsam auf deinem Gerät</string>
     <string name="privacy_body">Keine Werbung, keine Tracker, kein Konto. Einstellungen bleiben auf diesem Gerät. Verbindungen zu DNSBunker sind verschlüsselt.</string>
     <string name="channel">DNS-Schutz</string>
@@ -86,9 +86,11 @@
     <string name="resilience_info">HTTP/3 und DoQ nutzen QUIC. Wird UDP blockiert, bleibt HTTPS über TCP/443 verfügbar. Direkte IP-Verbindungen ohne Hostnamen-SNI helfen gegen manche SNI-Sperren. Gesperrte Server-IPs oder eine noch offene WLAN-Anmeldung können wir damit nicht umgehen.</string>
     <string name="protocol_ready">Erreichbar</string>
     <string name="protocol_failed">Nicht erreichbar</string>
+    <string name="diagnostics_summary">Erreichbare Wege · %1$d/%2$d</string>
+    <string name="diagnostics_help">Ein funktionierender Weg genügt. IP nutzt eine bekannte Adresse. SNI übermittelt beim TLS-Verbindungsaufbau den Servernamen.</string>
     <string name="run_diagnostics">Verbindungswege prüfen</string>
     <string name="captive_title">Dieses WLAN benötigt eine Anmeldung</string>
-    <string name="captive_body">Öffne die Android-WLAN-Anmeldung. Lädt die Anmeldeseite nicht, schalte in den Einstellungen „WLAN-Anmeldeseiten erlauben“ ein oder pausiere den Schutz kurz.</string>
+    <string name="captive_body">Öffne die WLAN-Anmeldung von Android. Lädt die Seite nicht, prüfe die Anmeldeoption in den DNSBunker-Einstellungen. Vermeide Schutzpausen in öffentlichen WLANs.</string>
     <string name="open_captive">WLAN-Einstellungen öffnen</string>
     <string name="privacy_policy">Datenschutzerklärung</string>
     <string name="terms">Nutzungsbedingungen</string>
@@ -228,10 +230,10 @@
         <item quantity="other">%d Apps nutzen das normale DNS</item>
     </plurals>
     <string name="status_portal">WLAN-Anmeldung</string>
-    <string name="portal_detail">Dieses WLAN verlangt eine Anmeldung. DNSBunker hält sich bis dahin heraus, höchstens bis %1$s, und schaltet den Schutz danach sofort selbst wieder ein.</string>
-    <string name="portal_notification">WLAN-Anmeldung: Schutz pausiert, längstens bis %1$s</string>
+    <string name="portal_detail">Nur die Android-Anmelde-App erhält bis spätestens %1$s eine zusätzliche Ausnahme. Andere geschützte DNS-Anfragen bleiben während der Anmeldung gesperrt.</string>
+    <string name="portal_notification">Ausnahme für die WLAN-Anmeldung bis spätestens %1$s</string>
     <string name="captive_auto_title">WLAN-Anmeldeseiten erlauben</string>
-    <string name="captive_auto_body">Erkennt Anmeldeseiten in Hotels, Zügen, Cafés oder Läden und lässt sie höchstens 10 Minuten ohne DNSBunker laden. Sobald das WLAN freigeschaltet ist, ist der Schutz automatisch wieder an.</string>
+    <string name="captive_auto_body">Nur die Android-Systemapp zur WLAN-Anmeldung erhält eine zusätzliche Ausnahme. Sie endet nach der Anmeldung oder spätestens nach 10 Minuten. Bestehende App-Ausnahmen bleiben gültig.</string>
     <string name="about_title">Was macht DNSBunker?</string>
     <string name="about_ads_title">Weniger Werbung und Tracking</string>
     <string name="about_ads_body">Werbe- und Tracking-Adressen aus der HaGeZi-Pro-Liste werden gar nicht erst erreicht, egal ob in Apps, Spielen oder im Browser. Das spart auch Datenvolumen und Akku.</string>
@@ -287,6 +289,14 @@
     <string name="proxy_title">App-Proxy</string>
     <string name="proxy_port">Port</string>
     <string name="proxy_off">Kein App-Proxy</string>
+    <string name="proxy_test">Proxy testen</string>
+    <string name="proxy_test_running">Proxy wird getestet…</string>
+    <string name="proxy_test_ok">DNSBunker hat über diesen Proxy per HTTPS geantwortet.</string>
+    <string name="proxy_test_unreachable">Proxy nicht erreichbar. Prüfe Adresse und Port und ob der Proxy läuft.</string>
+    <string name="proxy_test_timeout">Zeitüberschreitung. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="proxy_test_tls">TLS-Prüfung fehlgeschlagen. Prüfe die Gerätezeit und die Proxy-Einstellungen.</string>
+    <string name="proxy_test_tunnel">Der Tunnel konnte nicht aufgebaut werden. Prüfe den Proxy-Typ und verwende einen Proxy ohne Anmeldung.</string>
+    <string name="proxy_test_dns">DNSBunker hat über HTTPS keine gültige DNS-Antwort geliefert. Versuche es später erneut.</string>
     <string name="proxy_invalid">Gib eine IPv4-Adresse und einen Port von 1 bis 65535 ein.</string>
     <string name="proxy_busy">Warte, bis der Updatevorgang abgeschlossen ist.</string>
     <string name="proxy_scope">DNSBunker nutzt den Proxy für DoH, DoT, Diagnosen und Updates. Nur DoH und DoT funktionieren als Ersatzserver. Direktes DNS, Router-DNS und QUIC sind deaktiviert. Fällt der Proxy aus, scheitern geschützte Anfragen. Andere Apps behalten ihre eigenen Verbindungen. Verwende einen Proxy ohne Anmeldung.</string>
@@ -294,4 +304,9 @@
     <string name="orbot_open">Orbot öffnen</string>
     <string name="orbot_get">Orbot herunterladen</string>
     <string name="lockdown_warning">Lass „Verbindungen ohne VPN blockieren“ ausgeschaltet. DNSBunker ist ein DNS-Filter. Diese separate Android-Sperre kann den Internetzugang unterbrechen, auch für ausgenommene Apps. Always-on-VPN funktioniert ohne sie.</string>
+    <string name="portal_end">Ausnahme beenden</string>
+    <string name="tether_title">Sind Geräte am Hotspot oder per USB geschützt?</string>
+    <string name="tether_body">Android leitet den Verkehr verbundener Geräte meist am VPN vorbei. Richte DNSBunker auf jedem Gerät ein. Ab Android 9 kannst du dort dnsbunker.org als Hostnamen für Privates DNS eintragen, wenn das App-VPN auf diesem Gerät aus ist.</string>
+    <string name="filter_all">Alle</string>
+    <string name="filter_excluded">Nur Ausnahmen (%1$d)</string>
 </resources>

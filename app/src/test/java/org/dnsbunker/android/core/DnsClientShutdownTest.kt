@@ -34,7 +34,7 @@ class DnsClientShutdownTest {
             if (stale) {
                 val answer = DnsWire.servfail(query).apply { this[3] = 0x80.toByte(); this[7] = 1 } +
                     byteArrayOf(0xc0.toByte(), 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 93, 184.toByte(), 216.toByte(), 34)
-                DnsCache.store(query, answer, System.nanoTime() / 1_000_000 - 90_000)
+                DnsCache.store(query, answer, android.os.SystemClock.elapsedRealtime() - 90_000)
                 assertFalse(requireNotNull(DnsCache.lookup(query)).fresh)
             }
             val failures = AppState.snapshot.value.failures

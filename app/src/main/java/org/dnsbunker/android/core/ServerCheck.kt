@@ -4,6 +4,8 @@ import android.net.Network
 import android.net.VpnService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.Closeable
 import okhttp3.ConnectionSpec
 import okhttp3.Dns
 import okhttp3.OkHttpClient
@@ -19,30 +21,41 @@ import java.util.concurrent.TimeUnit
 object ServerCheck {
     const val STATUS_URL = "https://dnsbunker.org/app-status.json"
 
-    suspend fun run(service: VpnService, network: Network, online: Boolean, proxy: AppProxy? = null): Pair<ServerStatus, String?> = withContext(Dispatchers.IO) {
-        if (!online) return@withContext ServerStatus.NO_INTERNET to null
+    internal suspend fun <T> cancellableCheck(block: (PendingConnections) -> T): T = withContext(Dispatchers.IO) {
+        suspendCancellableCoroutine { continuation ->
+            val pending = PendingConnections()
+            continuation.invokeOnCancellation { pending.close() }
+            if (continuation.isActive) continuation.resumeWith(runCatching { pending.use(block) })
+        }
+    }
+
+    internal suspend fun run(service: VpnService, network: Network, online: Boolean, proxy: AppProxy?, current: () -> Boolean): Pair<ServerStatus, String?> = cancellableCheck { pending ->
+        if (!online || !current()) return@cancellableCheck ServerStatus.NO_INTERNET to null
         val sockets = ProtectedSockets(service, network, proxy)
         val reachable = proxy != null || DnsEndpoint.addresses.any { address ->
-            runCatching { sockets.newSocket().use { it.connect(InetSocketAddress(address, 443), 3000) }; true }.getOrDefault(false)
+            if (!current()) return@cancellableCheck ServerStatus.UNREACHABLE to null
+            runCatching { pending.track(sockets.newSocket()).use { it.connect(InetSocketAddress(address, 443), 3000) }; true }.getOrDefault(false)
         }
-        if (!reachable) return@withContext ServerStatus.UNREACHABLE to null
-        val body = runCatching { fetch(sockets) }.getOrElse { return@withContext ServerStatus.UNREACHABLE to null }
+        if (!reachable || !current()) return@cancellableCheck ServerStatus.UNREACHABLE to null
+        val body = runCatching { fetch(sockets, pending) }.getOrElse { return@cancellableCheck ServerStatus.UNREACHABLE to null }
         ServerStatus.DNS_FAILING to body?.let(::message)
     }
 
-    private fun fetch(sockets: ProtectedSockets): String? {
+    private fun fetch(sockets: ProtectedSockets, pending: PendingConnections): String? {
         val client = OkHttpClient.Builder().socketFactory(sockets.factory()).proxy(Proxy.NO_PROXY)
             .connectionSpecs(listOf(ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(*tlsVersions()).build()))
             .apply { if (Trust.needsBundledRoots) sslSocketFactory(Trust.socketFactory, Trust.trustManager) }
             .dns(object : Dns {
                 override fun lookup(hostname: String): List<InetAddress> {
                     if (hostname != DnsEndpoint.HOST) throw UnknownHostException("Unapproved host")
-                    return DnsEndpoint.addresses
+                    return sockets.dnsBunkerTargets(ipIdentity = false)
                 }
             })
             .connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).callTimeout(6, TimeUnit.SECONDS)
             .followRedirects(false).followSslRedirects(false).build()
-        client.newCall(Request.Builder().url(STATUS_URL).header("Accept", "application/json").build()).execute().use { response ->
+        val call = client.newCall(Request.Builder().url(STATUS_URL).header("Accept", "application/json").build())
+        pending.track(Closeable { call.cancel(); client.connectionPool.evictAll() })
+        call.execute().use { response ->
             if (response.code == 404) return null
             if (!response.isSuccessful) throw java.io.IOException("Status ${response.code}")
             return response.body?.byteStream()?.let { DnsWire.readBounded(it, 8192).toString(Charsets.UTF_8) }

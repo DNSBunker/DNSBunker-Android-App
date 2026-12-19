@@ -42,7 +42,8 @@ object DnsEndpoint {
 
     fun literal(text: String): InetAddress? {
         val value = text.trim()
-        if (value.isEmpty() || !value.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == '.' || it == ':' }) return null
+        if (':' !in value) return parseIpv4Literal(value)?.takeIf(::usable)
+        if (!value.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' || it == '.' || it == ':' }) return null
         return runCatching { InetAddress.getByName(value) }.getOrNull()?.takeIf(::usable)
     }
 
@@ -79,29 +80,33 @@ object DnsEndpoint {
         return true
     }
 
-    fun bootstrap(service: VpnService, network: Network): Boolean {
+    internal fun bootstrap(service: VpnService, network: Network, pending: PendingConnections, current: () -> Boolean): Boolean {
+        if (!current()) return false
         val now = System.currentTimeMillis()
         if (now - lastBootstrap < 10 * 60_000L) return false
         lastBootstrap = now
         val found = runCatching { network.getAllByName(HOST).toList() }.getOrDefault(emptyList())
         val sockets = ProtectedSockets(service, network)
-        return adopt(found) { genuine(sockets, it) }
+        return adopt(found, current) { genuine(sockets, it, pending) }
     }
 
-    internal fun adopt(found: List<InetAddress>, verify: (InetAddress) -> Boolean): Boolean {
+    internal fun adopt(found: List<InetAddress>, current: () -> Boolean = { true }, verify: (InetAddress) -> Boolean): Boolean {
         val known = (addresses + fallback).mapNotNull { it.hostAddress }.toSet()
         val usableFound = found.filter(::usable).distinctBy { it.hostAddress }
         val (trusted, candidates) = usableFound.partition { it.hostAddress?.let(known::contains) == true }
-        val confirmed = trusted + candidates.take(4).filter(verify)
+        val confirmed = trusted + candidates.take(4).filter {
+            if (!current()) return false
+            verify(it)
+        }
         if (confirmed.isEmpty()) return false
         val next = select(confirmed + addresses + fallback)
-        if (next.map { it.hostAddress } == addresses.map { it.hostAddress }) return false
+        if (!current() || next.map { it.hostAddress } == addresses.map { it.hostAddress }) return false
         addresses = next
         return true
     }
 
-    private fun genuine(sockets: ProtectedSockets, address: InetAddress): Boolean = runCatching {
-        sockets.newSocket().use { raw ->
+    private fun genuine(sockets: ProtectedSockets, address: InetAddress, pending: PendingConnections): Boolean = runCatching {
+        pending.track(sockets.newSocket()).use { raw ->
             raw.connect(InetSocketAddress(address, 443), 2000)
             raw.soTimeout = 3000
             (Trust.socketFactory.createSocket(raw, HOST, 443, true) as SSLSocket).use { tls ->
@@ -121,6 +126,9 @@ object DnsEndpoint {
 }
 
 class ProtectedSockets(private val service: VpnService, private val underlay: Network?, val proxy: AppProxy? = null) {
+    fun dnsBunkerTargets(ipIdentity: Boolean): List<InetAddress> =
+        if (proxy != null && !ipIdentity) AppProxy.remoteDns.lookup(DnsEndpoint.HOST) else DnsEndpoint.addresses
+
     fun newSocket(localAddress: InetAddress? = null, localPort: Int = 0): Socket = (proxy?.socket() ?: Socket()).also { socket ->
         try {
             val network = underlay ?: throw IOException("No physical network")
@@ -190,7 +198,7 @@ class DnsOverHttps(sockets: ProtectedSockets, private val ipIdentity: Boolean = 
         .dns(object : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
                 if (hostname != DnsEndpoint.HOST) throw UnknownHostException("Unapproved bootstrap")
-                return DnsEndpoint.addresses
+                return sockets.dnsBunkerTargets(ipIdentity)
             }
         }).connectTimeout(2,TimeUnit.SECONDS).readTimeout(3,TimeUnit.SECONDS).callTimeout(4,TimeUnit.SECONDS)
         .followRedirects(false).followSslRedirects(false).build()
@@ -234,10 +242,37 @@ class DnsOverHttps(sockets: ProtectedSockets, private val ipIdentity: Boolean = 
     }
 
 }
+internal class PendingConnections : Closeable {
+    private val pending = mutableSetOf<Closeable>()
+    private var closed = false
+
+    @Synchronized fun <T : Closeable> track(resource: T): T {
+        if (closed) {
+            resource.close()
+            throw IOException("Transport closed")
+        }
+        pending.add(resource)
+        return resource
+    }
+
+    @Synchronized fun release(resource: Closeable) {
+        pending.remove(resource)
+    }
+
+    override fun close() {
+        val active = synchronized(this) {
+            closed = true
+            pending.toList().also { pending.clear() }
+        }
+        for (resource in active) runCatching { resource.close() }
+    }
+}
+
 class DnsOverTls(private val sockets: ProtectedSockets, private val ipIdentity: Boolean = false) : DnsTransport {
     override val name = "DoT · " + if (ipIdentity) "IP" else "SNI"
     private val mutex = Mutex()
     @Volatile private var connection: SSLSocket? = null
+    private val connecting = PendingConnections()
     private var born=0L
     private var setupMillis=0L
     @Volatile private var closed=false
@@ -250,8 +285,9 @@ class DnsOverTls(private val sockets: ProtectedSockets, private val ipIdentity: 
         if(closed)throw IOException("DoT closed")
         val start=System.nanoTime()
         var last: IOException? = null
-        for (address in DnsEndpoint.addresses) {
-            val raw = sockets.newSocket()
+        for (address in sockets.dnsBunkerTargets(ipIdentity)) {
+            if (closed) throw IOException("DoT closed")
+            val raw = connecting.track(sockets.newSocket())
             try {
                 raw.connect(InetSocketAddress(address,853),2000);raw.soTimeout = 3000
                 val peer = if (ipIdentity) address.hostAddress!! else DnsEndpoint.HOST
@@ -272,7 +308,15 @@ class DnsOverTls(private val sockets: ProtectedSockets, private val ipIdentity: 
                         throw SSLPeerUnverifiedException("DoT certificate does not match $peer")
                     born=System.nanoTime();setupMillis=(born-start)/1_000_000;return tls
                 } catch (e: Exception) { tls.close();throw e }
-            } catch (e: IOException) { raw.close();last = e }
+            } catch (e: IOException) {
+                raw.close()
+                last = e
+            } catch (e: Exception) {
+                raw.close()
+                throw e
+            } finally {
+                connecting.release(raw)
+            }
         }
         throw last ?: IOException("DoT unavailable")
     }
@@ -295,7 +339,11 @@ class DnsOverTls(private val sockets: ProtectedSockets, private val ipIdentity: 
             throw IOException("DoT unavailable")
         }
     }
-    @Synchronized override fun close() {closed=true;discard()}
+    @Synchronized override fun close() {
+        closed = true
+        connecting.close()
+        discard()
+    }
 }
 
 data class ProtocolHealth(val name: String, val ready: Boolean, val latencyMillis: Long? = null,val setupMillis:Long?=null)
@@ -306,15 +354,28 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     private val budgetMillis: Long = 6_000, private val attemptMillis: Long = 3_500) : Closeable {
     val networkHandle:Long?=network?.let(Compat::id)
     private val sockets = ProtectedSockets(service,network,settings.proxy)
-    private val backend = network?.takeIf { settings.proxy == null }?.let { QuicBackend(service,it) }
-    private val transports: List<DnsTransport> = transportOverride ?: buildList {
-        if (backend != null && NativeQuic.available) {
-            add(QuicDnsTransport(backend,1,true));add(QuicDnsTransport(backend,0,true))
-            add(QuicDnsTransport(backend,1,false));add(QuicDnsTransport(backend,0,false))
+    private val selection = settings.transportSelection
+    private val proxied = settings.proxy != null
+    private val backend = network?.takeIf {
+        transportOverride == null && !proxied &&
+            ("DoH/3" in selection.protocols || "DoQ" in selection.protocols) && NativeQuic.available
+    }?.let { QuicBackend(service, it) }
+    private val transports: List<DnsTransport> = transportOverride?.filter { transport ->
+        val name = transport.name
+        selection.allows(name.substringBefore(" · "), name.substringAfter(" · "), proxied)
+    } ?: buildList {
+        if (backend != null) {
+            for (identity in TransportSelection.ALL_IDENTITIES) {
+                if (selection.allows("DoH/3", identity, proxied)) add(QuicDnsTransport(backend, 1, identity == "IP"))
+                if (selection.allows("DoQ", identity, proxied)) add(QuicDnsTransport(backend, 0, identity == "IP"))
+            }
         }
-        add(DnsOverHttps(sockets,true));add(DnsOverHttps(sockets,false))
-        add(DnsOverTls(sockets, true))
-        add(DnsOverTls(sockets, false))
+        for (identity in TransportSelection.ALL_IDENTITIES) {
+            if (selection.allows("DoH/2", identity, proxied)) add(DnsOverHttps(sockets, identity == "IP"))
+        }
+        for (identity in TransportSelection.ALL_IDENTITIES) {
+            if (selection.allows("DoT", identity, proxied)) add(DnsOverTls(sockets, identity == "IP"))
+        }
     }
     private val localZones = DnsPrivacyPolicy.localSuffixes(settings.splitDnsSuffixes, networkSuffixes)
     private val policy = TransportPolicy(memory = TransportMemory.slot(memoryKey))
@@ -353,21 +414,37 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     suspend fun resolve(originalMessage: ByteArray, recordMetrics: Boolean = true): ByteArray {
         if (closed) throw IOException("DNS client closed")
         require(DnsWire.validQuery(originalMessage)) { "Invalid DNS query" }
+        if (transports.isEmpty()) {
+            if (recordMetrics) AppState.recordDnsFailure()
+            throw IOException("No compatible DNS transport")
+        }
         val start = System.nanoTime()
         if (DnsPrivacyPolicy.isLocal(DnsWire.firstQuestionName(originalMessage),localZones)) {
             if (settings.proxy != null || !settings.splitDnsEnabled || !allowLocalDns || network == null) throw IOException("Local DNS not permitted")
-            val answer = LocalSplitDns(service,network).resolve(originalMessage)
+            val answer = try {
+                LocalSplitDns(service,network).resolve(originalMessage)
+            } catch (e: IOException) {
+                currentCoroutineContext().ensureActive()
+                if (recordMetrics && !closed) AppState.recordDnsFailure()
+                throw e
+            }
             if (closed) throw IOException("Network changed")
-            if(recordMetrics) AppState.recordQuery((System.nanoTime()-start)/1_000_000,false)
+            if (recordMetrics) AppState.recordQuery((System.nanoTime() - start) / 1_000_000, false, source = AdvancedStatsSource.ROUTER)
             return answer
         }
         if (!recordMetrics) return upstream(originalMessage, start, null, allowFallback = false)
         val cached = DnsCache.lookup(originalMessage)
         if (cached != null && cached.fresh) {
-            served(originalMessage, cached)
+            served(originalMessage, cached, start)
             return cached.response
         }
-        if (cached == null) return upstream(originalMessage, start, null, allowFallback = true)
+        if (cached == null) return try {
+            upstream(originalMessage, start, null, allowFallback = true)
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            if (!closed) AppState.recordDnsFailure()
+            throw e
+        }
         val claim = java.util.concurrent.atomic.AtomicBoolean(false)
         val refresh = scope.async { upstream(originalMessage, start, claim, allowFallback = false) }
         val fresh = withTimeoutOrNull(1_800) {
@@ -376,22 +453,21 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         currentCoroutineContext().ensureActive()
         if (closed) throw IOException("Network changed")
         if (fresh != null) return fresh
-        if (claim.compareAndSet(false, true)) served(originalMessage, cached)
+        if (claim.compareAndSet(false, true)) served(originalMessage, cached, start)
         return cached.response
     }
-    private fun served(query: ByteArray, hit: DnsCache.Hit) {
+    private fun served(query: ByteArray, hit: DnsCache.Hit, start: Long) {
         val blocked = hit.category != DnsWire.BlockCategory.NONE
-        AppState.recordQuery(0, blocked, hit.category, cached = true)
+        AppState.recordQuery((System.nanoTime() - start) / 1_000_000, blocked, hit.category, cached = true)
         if (BlockedLog.enabled && blocked) BlockedLog.record(DnsWire.firstQuestionName(query), hit.category)
     }
     private suspend fun upstream(originalMessage: ByteArray, start: Long, claim: java.util.concurrent.atomic.AtomicBoolean?, allowFallback: Boolean): ByteArray {
         val recordMetrics = allowFallback || claim != null
-        val fallbackConfigured = network != null && ((settings.proxy == null && settings.fallbackMode == FallbackMode.SYSTEM) ||
-            (settings.fallbackMode == FallbackMode.CUSTOM && customServers.isNotEmpty()))
         val fallback = allowFallback && fallbackConfigured
         if (fallback && System.nanoTime() < fallbackUntil) return fallbackDns(originalMessage, start)
         val outbound = if(settings.ednsPaddingEnabled) DnsWire.pad(originalMessage) else originalMessage
-        val ordered = policy.order(transportNames())
+        val names = transportNames()
+        val ordered = policy.order(names).ifEmpty { names.sortedBy { policy.state(it).retryAt } }
         var last: Exception? = null
         var clockError = false
         var index = 0
@@ -416,7 +492,7 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
             if (recordMetrics && (claim == null || claim.compareAndSet(false, true))) {
                 if (AppState.snapshot.value.transport != name) AppState.update { it.copy(transport=name) }
                 val category=DnsWire.blockCategory(answer)
-                AppState.recordQuery(ms,category!=DnsWire.BlockCategory.NONE,category,exchange.timing)
+                AppState.recordQuery(ms, category != DnsWire.BlockCategory.NONE, category, exchange.timing, transport = name)
                 if (BlockedLog.enabled && category != DnsWire.BlockCategory.NONE)
                     BlockedLog.record(DnsWire.firstQuestionName(originalMessage), category)
             }
@@ -425,7 +501,6 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         if (closed) throw IOException("Network changed")
         if (clockError && android.provider.Settings.Global.getInt(service.contentResolver, android.provider.Settings.Global.AUTO_TIME, 1) == 0)
             AppState.update { it.copy(clockWrong = true) }
-        if (recordMetrics) AppState.recordDnsFailure()
         if (fallbackConfigured) fallbackUntil = System.nanoTime() + 30_000_000_000L
         if (fallback && !closed) return fallbackDns(originalMessage, start)
         throw IOException("No verified encrypted transport",last)
@@ -480,18 +555,44 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         }
     }
     @Volatile private var fallbackUntil = 0L
-    private val customServers = settings.fallbackServers.mapNotNull(FallbackServer::parse).filter { settings.proxy == null || it.kind == FallbackKind.DOH || it.kind == FallbackKind.DOT }
-    private val customResolver = lazy { FallbackResolver(service, network ?: throw IOException("No network"), customServers, settings.proxy) }
+    private val fallbackTests = PendingConnections()
+
+    internal suspend fun testFallback(server: FallbackServer, expectedProxy: AppProxy?): Pair<Long, Long>? {
+        if (closed || network == null || settings.proxy != expectedProxy || settings.proxy != null && !server.kind.supportsProxy) return null
+        val test = fallbackTests.track(FallbackResolver(service, network, listOf(server), settings.proxy))
+        try {
+            suspend fun measure(): Long? {
+                if (closed) return null
+                val query = DnsWire.healthQuery()
+                val start = System.nanoTime()
+                val answer = withTimeoutOrNull(8_000) { test.resolve(query) } ?: return null
+                if (!DnsWire.healthyResponse(query, answer)) return null
+                return (System.nanoTime() - start) / 1_000_000
+            }
+            val first = measure() ?: return null
+            val warm = measure() ?: return null
+            return warm to first
+        } finally {
+            fallbackTests.release(test)
+            test.close()
+        }
+    }
+
+    private val fallbackConfigured = network != null && settings.effectiveFallbackMode != FallbackMode.KILLSWITCH
+    private val customResolver = lazy { FallbackResolver(service, network ?: throw IOException("No network"), settings.usableFallbackServers, settings.proxy) }
     private suspend fun fallbackDns(query: ByteArray, start: Long): ByteArray {
         val net = network ?: throw IOException("No network")
         val (answer, label) = if (settings.fallbackMode == FallbackMode.CUSTOM) {
-            val resolver = customResolver.value
-            resolver.resolve(query) to resolver.lastServer?.label
+            val resolver = synchronized(customResolver) {
+                if (closed) throw IOException("Network changed")
+                customResolver.value
+            }
+            resolver.resolveWithServer(query)
         } else if (settings.proxy == null) LocalSplitDns(service, net).resolve(query, privateOnly = false) to null
         else throw IOException("Direct fallback disabled")
         if (closed) throw IOException("Network changed")
         AppState.snapshot.value.let { if (!it.fallbackActive || it.fallbackServer != label) AppState.update { s -> s.copy(fallbackActive = true, fallbackServer = label) } }
-        AppState.recordQuery((System.nanoTime()-start)/1_000_000,false)
+        AppState.recordQuery((System.nanoTime() - start) / 1_000_000, false, source = AdvancedStatsSource.FALLBACK)
         return answer
     }
     suspend fun refreshEndpoints(): Boolean {
@@ -507,8 +608,11 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     override fun close() {
         if (!shutdown.complete(Unit)) return
         scope.cancel()
+        fallbackTests.close()
         for (transport in transports) runCatching { transport.close() }
         backend?.close()
-        if (customResolver.isInitialized()) runCatching { customResolver.value.close() }
+        synchronized(customResolver) {
+            if (customResolver.isInitialized()) runCatching { customResolver.value.close() }
+        }
     }
 }

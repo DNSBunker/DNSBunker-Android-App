@@ -5,6 +5,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 const val ANDROID_AUTO = "com.google.android.projection.gearhead"
 
+internal val companionPackages = setOf(
+    ANDROID_AUTO,
+    "com.google.android.apps.wear.companion",
+    "com.google.android.wearable.app",
+    "com.samsung.android.app.watchmanager",
+    "com.garmin.android.apps.connectmobile",
+    "com.samsung.android.smartmirroring",
+    "com.google.android.apps.chromecast.app"
+)
+
 data class DnsSettings(
     val proxy: AppProxy? = null,
     val exemptSsids: Set<String> = emptySet(),
@@ -17,14 +27,33 @@ data class DnsSettings(
     val interceptPublicDns: Boolean = false,
     val updateCheck: Boolean = true,
     val excludedApps: Set<String> = emptySet(),
+    val compatibilityApps: Set<String> = emptySet(),
+    val advancedStats: Boolean = false,
+    val transportSelection: TransportSelection = TransportSelection(),
     val rememberBlocked: Boolean = false,
     val captiveAuto: Boolean = true,
     val allowBypass: Boolean = true,
     val fallbackMode: FallbackMode = FallbackMode.KILLSWITCH,
     val fallbackServers: List<String> = emptyList(),
 ) {
-    fun withAndroidAuto(enabled: Boolean) = copy(excludedApps = if (enabled) excludedApps + ANDROID_AUTO else excludedApps - ANDROID_AUTO)
-    val tunnelExclusions: Set<String> get() = if (proxy?.kind == AppProxy.Kind.ORBOT) excludedApps + AppProxy.ORBOT_PACKAGE else excludedApps
+    val usableFallbackServers: List<FallbackServer> get() = fallbackServers.mapNotNull(FallbackServer::parse)
+        .filter { proxy == null || it.kind.supportsProxy }.distinct()
+
+    val effectiveFallbackMode: FallbackMode get() = when {
+        fallbackMode == FallbackMode.SYSTEM && proxy != null -> FallbackMode.KILLSWITCH
+        fallbackMode == FallbackMode.CUSTOM && usableFallbackServers.isEmpty() -> FallbackMode.KILLSWITCH
+        else -> fallbackMode
+    }
+
+    val appExclusions: Set<String> get() = excludedApps + compatibilityApps.intersect(companionPackages)
+    val tunnelExclusions: Set<String> get() = if (proxy?.kind == AppProxy.Kind.ORBOT) appExclusions + AppProxy.ORBOT_PACKAGE else appExclusions
+
+    fun withExclusions(apps: Set<String>) = copy(
+        excludedApps = (apps - compatibilityApps) + excludedApps.intersect(apps),
+        compatibilityApps = compatibilityApps.intersect(apps)
+    )
+
+    fun withAndroidAuto(enabled: Boolean) = withExclusions(if (enabled) appExclusions + ANDROID_AUTO else appExclusions - ANDROID_AUTO)
 }
 
 class UserSettings(context: Context) {
@@ -44,7 +73,18 @@ class UserSettings(context: Context) {
 
     fun updateCheckEnabled(): Boolean = prefs.getBoolean("update_check", true)
     fun lastUpdateCheck(): Long = prefs.getLong("update_last_check", 0)
-    fun setLastUpdateCheck(time: Long) { prefs.edit().putLong("update_last_check", time).apply() }
+    fun lastUpdateFailure(): Long = prefs.getLong("update_last_failure", 0)
+    fun recordUpdateFailure(time: Long) { prefs.edit().putLong("update_last_failure", time).apply() }
+    fun updateTag(): String? = prefs.getString("update_tag", null)
+    fun updateNotes(): String = prefs.getString("update_notes", null).orEmpty()
+    fun recordUpdateCheck(time: Long, tag: String?, notes: String?) {
+        prefs.edit().putLong("update_last_check", time)
+            .remove("update_last_failure")
+            .putString("update_tag", tag)
+            .putString("update_notes", notes?.take(16_384))
+            .apply()
+    }
+
     fun notifiedUpdate(): String? = prefs.getString("update_notified", null)
     fun setNotifiedUpdate(version: String) { prefs.edit().putString("update_notified", version).apply() }
 
@@ -66,6 +106,12 @@ class UserSettings(context: Context) {
         allowLocalPlaintext = prefs.getBoolean("local_plaintext", false),
         interceptPublicDns = prefs.getBoolean("intercept_public_dns",false),
         updateCheck = updateCheckEnabled(),
+        advancedStats = prefs.getBoolean("advanced_stats", false),
+        compatibilityApps = prefs.getStringSet("compatibility_apps", emptySet()).orEmpty().intersect(companionPackages),
+        transportSelection = TransportSelection(
+            protocols = prefs.getStringSet("dns_protocols", TransportSelection.ALL_PROTOCOLS).orEmpty().intersect(TransportSelection.ALL_PROTOCOLS),
+            identities = prefs.getStringSet("dns_identities", TransportSelection.ALL_IDENTITIES).orEmpty().intersect(TransportSelection.ALL_IDENTITIES)
+        ),
         excludedApps = prefs.getStringSet("excluded_apps", emptySet())?.toSet() ?: emptySet(),
         rememberBlocked = prefs.getBoolean("remember_blocked", false),
         captiveAuto = prefs.getBoolean("captive_auto", true),
@@ -89,6 +135,10 @@ class UserSettings(context: Context) {
             .putBoolean("intercept_public_dns",next.interceptPublicDns)
             .putBoolean("update_check", next.updateCheck)
             .putStringSet("excluded_apps", next.excludedApps)
+            .putStringSet("compatibility_apps", next.compatibilityApps.intersect(companionPackages))
+            .putBoolean("advanced_stats", next.advancedStats)
+            .putStringSet("dns_protocols", next.transportSelection.protocols)
+            .putStringSet("dns_identities", next.transportSelection.identities)
             .putBoolean("remember_blocked", next.rememberBlocked)
             .putBoolean("captive_auto", next.captiveAuto)
             .putBoolean("allow_bypass", next.allowBypass)

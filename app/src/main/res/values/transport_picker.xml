@@ -1,0 +1,19 @@
+<resources>
+    <string name="transport_picker_title">DNS protocols and server identity</string>
+    <string name="transport_picker_auto">Automatic</string>
+    <string name="transport_picker_required">Choose at least one available protocol.</string>
+    <string name="transport_picker_scope">These options apply to DNSBunker. Custom fallback servers and the manual HTTPS proxy test use their own settings.</string>
+    <string name="transport_picker_reset">Restore automatic settings</string>
+    <string name="transport_picker_protocols">Allowed protocols</string>
+    <string name="transport_picker_proxy">The proxy supports DoH/2 and DoT only. Other choices are saved for later.</string>
+    <string name="transport_picker_native">QUIC is unavailable on this device.</string>
+    <string name="transport_picker_identity">Server identity</string>
+    <string name="transport_picker_certificate">TLS certificates are verified in both modes. IP mode can help when networks filter server names.</string>
+    <string name="transport_picker_sni">Server name (SNI) only</string>
+    <string name="transport_picker_ip">Direct IP only</string>
+    <string name="transport_picker_proxy_blocked">Allow DoH/2 or DoT before enabling a proxy.</string>
+    <string name="compatibility_title">Compatibility mode</string>
+    <string name="compatibility_body">Exclude installed apps for cars, watches and casting in one step.</string>
+    <string name="compatibility_consent">Only the apps listed below will bypass DNSBunker. Their DNS may be unencrypted. Turning this off keeps your manual exclusions.</string>
+    <string name="compatibility_empty">No supported companion apps found. You can still select apps manually.</string>
+</resources>

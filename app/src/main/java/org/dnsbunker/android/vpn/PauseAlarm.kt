@@ -6,6 +6,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.core.content.ContextCompat
+import org.dnsbunker.android.core.UserSettings
 
 object PauseAlarm {
     private fun intent(context: Context) = PendingIntent.getBroadcast(context, 30, Intent(context, PauseReceiver::class.java),
@@ -37,6 +39,11 @@ object PauseAlarm {
 
 class PauseReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        try { context.startService(Intent(context, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_REFRESH)) } catch (_: Exception) { }
+        if (!UserSettings(context).protectionWanted()) return
+        try {
+            ContextCompat.startForegroundService(context, Intent(context, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_REFRESH))
+        } catch (_: IllegalStateException) {
+        } catch (_: SecurityException) {
+        }
     }
 }

@@ -16,6 +16,18 @@ class ConnectionActionsTest {
         assertFalse(degraded.copy(underlayAvailable = false, fallbackActive = true).usingFallback)
     }
 
+    @Test fun diagnosticsRequireAnActiveTunnelAndDoNotOverlap() {
+        for (state in ProtectionStatus.entries) {
+            val snapshot = degraded.copy(status = state)
+            if (state == ProtectionStatus.ACTIVE || state == ProtectionStatus.DEGRADED) assertTrue(snapshot.canDiagnose)
+            else assertFalse(snapshot.canDiagnose)
+        }
+        assertFalse(degraded.copy(checkingDns = true).canDiagnose)
+        assertFalse(degraded.copy(underlayAvailable = false).canDiagnose)
+        assertFalse(degraded.copy(captivePortal = true).canDiagnose)
+        assertFalse(degraded.copy(diagnosticsRunning = true).canDiagnose)
+    }
+
     @Test fun fallbackOnlyAppearsDuringProtection() {
         for (state in ProtectionStatus.entries) {
             val snapshot = degraded.copy(status = state, fallbackActive = true)

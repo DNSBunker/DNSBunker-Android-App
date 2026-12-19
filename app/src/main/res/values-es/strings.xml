@@ -47,7 +47,7 @@
     <string name="padding_body">El relleno EDNS ajusta las consultas a bloques de 128 bytes. No oculta los nombres de dominio.</string>
     <string name="watchdog_body">Comprobar el DNS periódicamente e intentar restablecerlo si falla la conexión.</string>
     <string name="encrypted_only_title">Selección automática de DNS cifrado</string>
-    <string name="encrypted_only_body">La aplicación elige DoH/2, DoH/3, DoT o DoQ según la disponibilidad y la latencia en esta red. Tanto si se conecta por nombre de host como por dirección IP, siempre verifica el certificado de dnsbunker.org.</string>
+    <string name="encrypted_only_body">DNSBunker elige entre los protocolos permitidos (DoH/2, DoH/3, DoT o DoQ) según su disponibilidad y latencia. Tanto con IP como con SNI comprueba el certificado de dnsbunker.org.</string>
     <string name="privacy_title">Datos mínimos en tu dispositivo</string>
     <string name="privacy_body">Sin anuncios, rastreadores ni cuenta. Los ajustes se quedan en este dispositivo. Las conexiones a DNSBunker están cifradas.</string>
     <string name="channel">Protección DNS</string>
@@ -86,9 +86,11 @@
     <string name="resilience_info">HTTP/3 y DoQ usan QUIC. Si se bloquea UDP, HTTPS por TCP/443 sigue siendo una opción. La conexión IP sin SNI de nombre ayuda ante algunos bloqueos SNI, pero no evita bloqueos de IP ni un inicio de sesión Wi-Fi pendiente.</string>
     <string name="protocol_ready">Accesible</string>
     <string name="protocol_failed">No accesible</string>
+    <string name="diagnostics_summary">Rutas disponibles · %1$d/%2$d</string>
+    <string name="diagnostics_help">Basta con una ruta disponible. IP usa una dirección conocida. SNI envía el nombre del servidor al iniciar TLS.</string>
     <string name="run_diagnostics">Comprobar conexiones</string>
     <string name="captive_title">Este Wi-Fi requiere iniciar sesión</string>
-    <string name="captive_body">Abre el inicio de sesión Wi-Fi de Android. Si la página no carga, activa «Permitir páginas de inicio de sesión Wi-Fi» en los ajustes o pausa la protección un momento.</string>
+    <string name="captive_body">Abre el inicio de sesión Wi-Fi de Android. Si la página no se carga, revisa la opción de inicio de sesión en DNSBunker. Evita pausar la protección en redes públicas.</string>
     <string name="open_captive">Abrir ajustes de Wi-Fi</string>
     <string name="privacy_policy">Política de privacidad</string>
     <string name="terms">Condiciones de uso</string>
@@ -229,10 +231,10 @@
         <item quantity="other">%d apps usan el DNS normal</item>
     </plurals>
     <string name="status_portal">Inicio de sesión Wi-Fi</string>
-    <string name="portal_detail">Esta red Wi-Fi requiere iniciar sesión. DNSBunker se aparta hasta entonces, como máximo hasta las %1$s, y después vuelve a activar la protección por sí solo.</string>
-    <string name="portal_notification">Inicio de sesión Wi-Fi: protección en pausa como máximo hasta las %1$s</string>
+    <string name="portal_detail">Solo la aplicación de inicio de sesión de Android recibe una excepción adicional hasta las %1$s como máximo. Las demás consultas DNS protegidas se bloquean durante el inicio de sesión.</string>
+    <string name="portal_notification">Excepción de inicio de sesión Wi-Fi hasta las %1$s como máximo</string>
     <string name="captive_auto_title">Permitir páginas de inicio de sesión Wi-Fi</string>
-    <string name="captive_auto_body">Detecta páginas de inicio de sesión en hoteles, trenes, cafeterías o tiendas y las deja cargar sin DNSBunker durante 10 minutos como máximo. La protección vuelve automáticamente cuando el Wi-Fi queda desbloqueado.</string>
+    <string name="captive_auto_body">Excluye la aplicación de inicio de sesión de Android hasta que te conectes o durante un máximo de 10 minutos. Se mantienen las excepciones existentes.</string>
     <string name="about_title">¿Qué hace DNSBunker?</string>
     <string name="about_ads_title">Menos anuncios y rastreo</string>
     <string name="about_ads_body">Las direcciones de anuncios y rastreo de la lista HaGeZi Pro nunca se alcanzan, en apps, juegos y en el navegador. Eso también ahorra datos y batería.</string>
@@ -288,6 +290,14 @@
     <string name="proxy_title">Proxy de la app</string>
     <string name="proxy_port">Puerto</string>
     <string name="proxy_off">Sin proxy de la app</string>
+    <string name="proxy_test">Probar proxy</string>
+    <string name="proxy_test_running">Probando proxy…</string>
+    <string name="proxy_test_ok">DNSBunker ha respondido por HTTPS a través de este proxy.</string>
+    <string name="proxy_test_unreachable">No se puede acceder al proxy. Comprueba la dirección, el puerto y si el proxy está activo.</string>
+    <string name="proxy_test_timeout">Se agotó el tiempo de espera. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="proxy_test_tls">Falló la verificación TLS. Comprueba la hora del dispositivo y la configuración del proxy.</string>
+    <string name="proxy_test_tunnel">No se pudo abrir el túnel. Comprueba el tipo de proxy y usa uno sin autenticación.</string>
+    <string name="proxy_test_dns">DNSBunker no devolvió una respuesta DNS válida por HTTPS. Inténtalo más tarde.</string>
     <string name="proxy_invalid">Introduce una IPv4 y un puerto de 1 a 65535.</string>
     <string name="proxy_busy">Espera a que termine la actualización.</string>
     <string name="proxy_scope">DNSBunker usa el proxy para DoH, DoT, diagnósticos y actualizaciones. Solo se admite respaldo DoH y DoT. Se desactivan el DNS directo, el DNS del router y QUIC. Si falla el proxy, fallan las consultas protegidas. Otras apps mantienen su conexión. Usa un proxy sin autenticación.</string>
@@ -295,4 +305,9 @@
     <string name="orbot_open">Abrir Orbot</string>
     <string name="orbot_get">Descargar Orbot</string>
     <string name="lockdown_warning">Deja «Bloquear conexiones sin VPN» desactivado. DNSBunker filtra DNS. Este bloqueo de Android puede cortar el acceso a Internet, incluso para apps excluidas. La VPN siempre activa funciona sin él.</string>
+    <string name="portal_end">Finalizar excepción</string>
+    <string name="tether_title">¿Se protegen los dispositivos conectados por Wi-Fi o USB?</string>
+    <string name="tether_body">Android suele dejar fuera de la VPN los dispositivos que comparten tu conexión. Configura DNSBunker en cada dispositivo. En Android 9 o posterior, usa dnsbunker.org como nombre de DNS privado si la VPN de la aplicación está desactivada en ese dispositivo.</string>
+    <string name="filter_all">Todas</string>
+    <string name="filter_excluded">Solo excluidas (%1$d)</string>
 </resources>

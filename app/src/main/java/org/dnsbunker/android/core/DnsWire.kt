@@ -341,7 +341,7 @@ object DnsWire {
                 val c = it.toInt() and 255
                 c in 33..126 && c != 46 && c != 92
             }) { "ambiguous DNS label" }
-            require(cursor + length - 12 <= 253) { "DNS name too long" }
+            require(cursor + length - 12 + 1 <= 255) { "DNS name too long" }
             labels += query.copyOfRange(cursor, cursor + length).toString(Charsets.US_ASCII)
             cursor += length
         }

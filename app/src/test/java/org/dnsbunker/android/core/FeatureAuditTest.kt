@@ -22,6 +22,9 @@ class FeatureAuditTest {
             assertFalse(it, DnsEndpoint.usable(ip(it)))
         }
         assertNull(DnsEndpoint.literal("dnsbunker.org"))
+        assertNull(DnsEndpoint.literal("dead.beef"))
+        assertNull(DnsEndpoint.literal("185.61"))
+        assertNull(DnsEndpoint.literal("185.250.250.061"))
         assertNull(DnsEndpoint.literal("10.0.0.1"))
         assertEquals("185.250.250.61", DnsEndpoint.literal(" 185.250.250.61 ")?.hostAddress)
     }
@@ -114,5 +117,19 @@ class FeatureAuditTest {
     @Test fun `server addresses break only after the scheme and before path segments`() {
         assertEquals("h3://\u200Bcloudflare-dns.com\u200B/dns-query", org.dnsbunker.android.ui.breakable("h3://cloudflare-dns.com/dns-query"))
         assertEquals("tls://\u200B1.1.1.1", org.dnsbunker.android.ui.breakable("tls://1.1.1.1"))
+    }
+
+    @Test fun proxyFallbackModeReflectsReachableProtocolsWithoutErasingSettings() {
+        val servers = listOf("quic://dns.example", "h3://dns.example/dns-query")
+        val original = DnsSettings(fallbackMode = FallbackMode.CUSTOM, fallbackServers = servers)
+        for (kind in AppProxy.Kind.entries) {
+            val proxied = original.copy(proxy = AppProxy(kind, "127.0.0.1", 9050))
+            assertEquals(FallbackMode.KILLSWITCH, proxied.effectiveFallbackMode)
+            assertEquals(FallbackMode.KILLSWITCH, proxied.copy(fallbackMode = FallbackMode.SYSTEM).effectiveFallbackMode)
+            val mixed = proxied.copy(fallbackServers = servers + listOf("tls://dns.example", "tls://dns.example", "https://dns.example"))
+            assertEquals(FallbackMode.CUSTOM, mixed.effectiveFallbackMode)
+            assertEquals(listOf(FallbackKind.DOT, FallbackKind.DOH), mixed.usableFallbackServers.map { it.kind })
+            assertEquals(2, proxied.copy(proxy = null).usableFallbackServers.size)
+        }
     }
 }

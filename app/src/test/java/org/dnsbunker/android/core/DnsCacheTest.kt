@@ -20,6 +20,13 @@ class DnsCacheTest {
         return out.toByteArray()
     }
 
+    @Test fun cacheAcceptsFullLengthWireNamesAndRejectsOverflow() {
+        val name = listOf(63, 63, 63, 61).joinToString(".") { "a".repeat(it) }
+        assertEquals(name, DnsWire.firstQuestionName(query(1, name)))
+        assertNotNull(DnsCache.key(query(1, name)))
+        assertNull(DnsCache.key(query(1, name + "a")))
+    }
+
     private fun answer(q: ByteArray, ttl: Int, rcode: Int = 0, truncated: Boolean = false): ByteArray {
         val r = q.copyOf()
         r[2] = (0x81 or if (truncated) 0x02 else 0).toByte(); r[3] = (0x80 or rcode).toByte(); r[7] = 1
@@ -120,5 +127,49 @@ class DnsCacheTest {
         original[original.size - 1] = 0
         val hit = DnsCache.lookup(q, nowMillis = 0)!!
         assertArrayEquals(byteArrayOf(93, 184.toByte(), 216.toByte(), 34), hit.response.copyOfRange(hit.response.size - 4, hit.response.size))
+    }
+
+    private fun opt(packet: ByteArray, code: Int, size: Int = 1232): ByteArray =
+        packet.copyOf().apply { this[11] = 1 } + byteArrayOf(
+            0, 0, 41, (size ushr 8).toByte(), size.toByte(), 0, 0, 0, 0, 0, 12, 0, code.toByte(), 0, 8
+        ) + ByteArray(8)
+
+    @Test fun clientSpecificOptionsAreNeverSharedAcrossQueries() {
+        val q = query(10)
+        for (code in listOf(8, 10, 3)) {
+            val scoped = opt(q, code)
+            assertTrue(DnsWire.validQuery(scoped))
+            assertNull(DnsCache.key(scoped))
+            DnsCache.store(q, opt(answer(q, 60), code), 0)
+            assertNull(DnsCache.lookup(q, 1000))
+        }
+        val padded = opt(q, 12)
+        DnsCache.store(padded, opt(answer(q, 60), 12), 0)
+        assertNotNull(DnsCache.lookup(padded, 1000))
+        assertNull(DnsCache.lookup(opt(q, 12, 512), 1000))
+        assertNull(DnsCache.lookup(q, 1000))
+    }
+
+    @Test fun negativeAnswersExpireWithShorterAliasLifetime() {
+        val q = query(1)
+        val negative = nxdomain(q, 900, 120)
+        val alias = byteArrayOf(-64, 12, 0, 5, 0, 1, 0, 0, 0, 5, 0, 4, 1, 97, -64, 12)
+        val packet = negative.copyOf(q.size).apply { this[7] = 1 } + alias + negative.copyOfRange(q.size, negative.size)
+        DnsCache.store(q, packet, 0)
+        assertTrue(DnsCache.lookup(q, 4000)!!.fresh)
+        assertFalse(DnsCache.lookup(q, 5000)!!.fresh)
+    }
+
+    @Test fun noDataAfterAliasRespectsShorterNegativeSoaMinimum() {
+        val q = query(1, type = 28)
+        val negative = nxdomain(q, 900, 5)
+        val alias = byteArrayOf(-64, 12, 0, 5, 0, 1, 0, 0, 0, 60, 0, 4, 1, 97, -64, 12)
+        val header = negative.copyOf(q.size).apply {
+            this[3] = 0x80.toByte()
+            this[7] = 1
+        }
+        DnsCache.store(q, header + alias + negative.copyOfRange(q.size, negative.size), 0)
+        assertTrue(DnsCache.lookup(q, 4000)!!.fresh)
+        assertFalse(DnsCache.lookup(q, 5000)!!.fresh)
     }
 }

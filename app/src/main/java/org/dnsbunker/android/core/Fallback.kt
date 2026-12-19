@@ -41,7 +41,9 @@ enum class FallbackMode(val key: String) {
 }
 
 enum class FallbackKind(val label: String, val scheme: String, val defaultPort: Int) {
-    DOH("DoH", "https", 443), DOH3("DoH/3", "h3", 443), DOT("DoT", "tls", 853), DOQ("DoQ", "quic", 853)
+    DOH("DoH", "https", 443), DOH3("DoH/3", "h3", 443), DOT("DoT", "tls", 853), DOQ("DoQ", "quic", 853);
+
+    val supportsProxy: Boolean get() = this == DOH || this == DOT
 }
 
 enum class FallbackPreset(val provider: String, val host: String) {
@@ -77,15 +79,7 @@ data class FallbackServer(val kind: FallbackKind, val host: String, val port: In
                 if (!text.all { it in '0'..'9' || it in 'a'..'f' || it == '.' || it == ':' }) return null
                 runCatching { InetAddress.getByName(text) }.getOrNull() ?: return null
             } else {
-                val parts = text.split('.')
-                if (parts.size != 4) return null
-                val bytes = ByteArray(4)
-                for ((i, part) in parts.withIndex()) {
-                    val value = part.toIntOrNull() ?: return null
-                    if (value !in 0..255 || value.toString() != part) return null
-                    bytes[i] = value.toByte()
-                }
-                InetAddress.getByAddress(bytes)
+                parseIpv4Literal(text) ?: return null
             }
             return address.takeUnless { it.isLoopbackAddress || it.isAnyLocalAddress || it.isMulticastAddress }
         }
@@ -121,12 +115,11 @@ data class FallbackServer(val kind: FallbackKind, val host: String, val port: In
 class FallbackResolver(private val service: VpnService, private val network: Network, private val servers: List<FallbackServer>, private val proxy: AppProxy? = null) : Closeable {
     private val sockets = ProtectedSockets(service, network, proxy)
     private val bootstrap = ConcurrentHashMap<String, Pair<Long, List<InetAddress>>>()
+    private val connecting = PendingConnections()
     private val dotLocks = ConcurrentHashMap<FallbackServer, Mutex>()
     private val dotConnections = ConcurrentHashMap<FallbackServer, SSLSocket>()
     private val quicSessions = ConcurrentHashMap<String, Pair<DatagramSocket, Long>>()
     @Volatile private var closed = false
-    @Volatile var lastServer: FallbackServer? = null
-        private set
 
     private val httpClient = lazy {
         OkHttpClient.Builder()
@@ -163,10 +156,12 @@ class FallbackResolver(private val service: VpnService, private val network: Net
         return found
     }
 
-    suspend fun resolve(query: ByteArray): ByteArray {
+    suspend fun resolve(query: ByteArray): ByteArray = resolveWithServer(query).first
+
+    suspend fun resolveWithServer(query: ByteArray): Pair<ByteArray, String> {
         var last: Exception? = null
         for (server in servers) {
-            if (proxy != null && server.kind != FallbackKind.DOH && server.kind != FallbackKind.DOT) continue
+            if (proxy != null && !server.kind.supportsProxy) continue
             if (closed) throw IOException("Fallback closed")
             try {
                 val answer = withContext(Dispatchers.IO) {
@@ -179,8 +174,7 @@ class FallbackResolver(private val service: VpnService, private val network: Net
                 }
                 if (!DnsWire.validResponse(query, answer)) throw IOException("Invalid fallback answer")
                 if (closed) throw IOException("Fallback closed")
-                lastServer = server
-                return answer
+                return answer to server.label
             } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (e: Exception) { last = e }
         }
         throw IOException("No fallback server answered", last)
@@ -191,11 +185,20 @@ class FallbackResolver(private val service: VpnService, private val network: Net
         val url = "https://$host:${server.port}${server.path}"
         val request = Request.Builder().url(url).header("Accept", "application/dns-message")
             .post(query.toRequestBody("application/dns-message".toMediaType())).build()
-        http.newCall(request).execute().use { response ->
-            if (response.code != 200) throw IOException("Fallback DoH ${response.code}")
-            val body = response.body ?: throw IOException("Fallback DoH body")
-            if (body.contentType()?.toString()?.substringBefore(';') != "application/dns-message") throw IOException("Fallback DoH media")
-            return DnsWire.readBounded(body.byteStream())
+        val call = synchronized(this) {
+            if (closed) throw IOException("Fallback closed")
+            http.newCall(request)
+        }
+        val cancellation = connecting.track(Closeable { call.cancel() })
+        try {
+            call.execute().use { response ->
+                if (response.code != 200) throw IOException("Fallback DoH ${response.code}")
+                val body = response.body ?: throw IOException("Fallback DoH body")
+                if (body.contentType()?.toString()?.substringBefore(';') != "application/dns-message") throw IOException("Fallback DoH media")
+                return DnsWire.readBounded(body.byteStream())
+            }
+        } finally {
+            connecting.release(cancellation)
         }
     }
 
@@ -233,7 +236,8 @@ class FallbackResolver(private val service: VpnService, private val network: Net
         if (closed) throw IOException("Fallback closed")
         var last: IOException? = null
         for (address in addresses(server)) {
-            val raw = sockets.newSocket()
+            if (closed) throw IOException("Fallback closed")
+            val raw = connecting.track(sockets.newSocket())
             try {
                 raw.connect(InetSocketAddress(address, server.port), 3000); raw.soTimeout = 4000
                 val tls = Trust.socketFactory.createSocket(raw, server.host, server.port, true) as SSLSocket
@@ -253,7 +257,15 @@ class FallbackResolver(private val service: VpnService, private val network: Net
                     if (!OkHostnameVerifier.verify(server.host, tls.session)) throw SSLPeerUnverifiedException("Fallback DoT certificate does not match ${server.host}")
                     return tls
                 } catch (e: Exception) { tls.close(); throw e }
-            } catch (e: IOException) { raw.close(); last = e }
+            } catch (e: IOException) {
+                raw.close()
+                last = e
+            } catch (e: Exception) {
+                raw.close()
+                throw e
+            } finally {
+                connecting.release(raw)
+            }
         }
         throw last ?: IOException("Fallback DoT unavailable")
     }
@@ -293,6 +305,7 @@ class FallbackResolver(private val service: VpnService, private val network: Net
 
     @Synchronized override fun close() {
         closed = true
+        connecting.close()
         for (socket in dotConnections.values) runCatching { socket.close() }
         dotConnections.clear()
         for ((socket, handle) in quicSessions.values) { NativeQuic.nativeClose(handle); socket.close() }

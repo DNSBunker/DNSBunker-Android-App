@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,10 +49,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import org.dnsbunker.android.core.ANDROID_AUTO
 import org.dnsbunker.android.core.AppProxy
-import org.dnsbunker.android.core.FallbackKind
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +80,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.dnsbunker.android.R
 import org.dnsbunker.android.core.BlockedEntry
@@ -87,15 +91,16 @@ import org.dnsbunker.android.core.FallbackMode
 import org.dnsbunker.android.core.FallbackPreset
 import org.dnsbunker.android.core.FallbackServer
 import org.dnsbunker.android.core.ProtectionStatus
+import org.dnsbunker.android.core.ProxyCheck
 import org.dnsbunker.android.core.RuntimeSnapshot
 import org.dnsbunker.android.core.ServerStatus
 import java.net.URLEncoder
 
 @Composable
-internal fun fallbackSummary(settings: org.dnsbunker.android.core.DnsSettings): String = when (settings.fallbackMode) {
+internal fun fallbackSummary(settings: org.dnsbunker.android.core.DnsSettings): String = when (settings.effectiveFallbackMode) {
     FallbackMode.KILLSWITCH -> stringResource(R.string.fallback_mode_killswitch)
-    FallbackMode.SYSTEM -> stringResource(if (settings.proxy != null) R.string.fallback_mode_killswitch else R.string.fallback_mode_system)
-    FallbackMode.CUSTOM -> stringResource(R.string.fallback_mode_custom_count, settings.fallbackServers.size)
+    FallbackMode.SYSTEM -> stringResource(R.string.fallback_mode_system)
+    FallbackMode.CUSTOM -> stringResource(R.string.fallback_mode_custom_count, settings.usableFallbackServers.size)
 }
 
 @Composable
@@ -106,11 +111,14 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
     androidx.compose.runtime.LaunchedEffect(Unit) { org.dnsbunker.android.core.AppState.update { it.copy(fallbackTests = emptyMap()) } }
     var input by rememberSaveable { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
-    val canSave = chosen != FallbackMode.CUSTOM || list.isNotEmpty() || input.isNotBlank()
+    val usable = remember(list, proxied) {
+        list.filter { spec -> FallbackServer.parse(spec)?.let { !proxied || it.kind.supportsProxy } == true }
+    }
+    val canSave = chosen != FallbackMode.CUSTOM || usable.isNotEmpty() || input.isNotBlank()
     fun addPending(): Boolean {
         if (input.isBlank()) return true
         val parsed = FallbackServer.parse(input) ?: run { invalid = true; return false }
-        if (proxied && parsed.kind !in listOf(FallbackKind.DOH, FallbackKind.DOT)) {
+        if (proxied && !parsed.kind.supportsProxy) {
             invalid = true
             return false
         }
@@ -167,7 +175,7 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
                     for (server in list) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.weight(1f)) {
-                                if (proxied && FallbackServer.parse(server)?.kind !in listOf(FallbackKind.DOH, FallbackKind.DOT))
+                                if (server !in usable)
                                     Hint(stringResource(R.string.proxy_scope), warning())
                                 Text(breakable(server), fontFamily = FontFamily.Monospace, fontSize = 13.sp,
                                     style = LocalTextStyle.current.copy(hyphens = androidx.compose.ui.text.style.Hyphens.None,
@@ -184,9 +192,9 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
                             }
                         }
                     }
-                    if (list.isNotEmpty()) {
-                        val running = status.status != ProtectionStatus.OFF && status.status != ProtectionStatus.ERROR
-                        OutlinedButton(onClick = { test(list) }, enabled = running && !status.fallbackTesting) {
+                    if (usable.isNotEmpty()) {
+                        val running = status.underlayAvailable && (status.status == ProtectionStatus.ACTIVE || status.status == ProtectionStatus.DEGRADED)
+                        OutlinedButton(onClick = { test(usable) }, enabled = running && !status.fallbackTesting) {
                             Text(stringResource(if (status.fallbackTesting) R.string.fallback_test_running else R.string.fallback_test))
                         }
                         if (!running) Hint(stringResource(R.string.fallback_test_needs_protection))
@@ -346,10 +354,16 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
         if (enabled && entries.isEmpty()) Hint(stringResource(R.string.blocked_list_empty))
         if (enabled && entries.isNotEmpty()) {
             var query by rememberSaveable { mutableStateOf("") }
-            var expanded by remember(query) { mutableStateOf(false) }
-            val matches = remember(entries, query) {
-                val term = query.trim().trimEnd('.')
-                if (term.isEmpty()) entries else entries.filter { it.domain.contains(term, ignoreCase = true) }
+            var category by rememberSaveable { mutableStateOf<DnsWire.BlockCategory?>(null) }
+            var expanded by remember(query, category) { mutableStateOf(false) }
+            val matches = remember(entries, query, category) { filterBlocked(entries, query, category) }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = category == null, onClick = { category = null }, label = { Text(stringResource(R.string.filter_all)) })
+                for (item in DnsWire.BlockCategory.entries) {
+                    if (item == DnsWire.BlockCategory.NONE || item != category && entries.none { it.category == item }) continue
+                    FilterChip(selected = category == item, onClick = { category = if (category == item) null else item },
+                        label = { Text(categoryLabel(item)) })
+                }
             }
             OutlinedTextField(
                 value = query,
@@ -381,7 +395,7 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
             }
         }
     }
-    selected?.takeIf { choice -> entries.any { it.domain == choice.domain } }?.let { entry ->
+    entries.firstOrNull { it.domain == selected?.domain }?.let { entry ->
         val open = rememberLinkOpener()
         val copied = stringResource(R.string.blocked_copied)
         val isCti = entry.category == DnsWire.BlockCategory.CTI
@@ -409,9 +423,23 @@ private fun categoryLabel(category: DnsWire.BlockCategory): String = when (categ
     else -> stringResource(R.string.category_short_other)
 }
 
-private data class AppItem(val pkg: String, val label: String, val system: Boolean)
+internal fun filterBlocked(entries: List<BlockedEntry>, query: String, category: DnsWire.BlockCategory?): List<BlockedEntry> {
+    val term = query.trim().trimEnd('.')
+    if (category == null && term.isEmpty()) return entries
+    return entries.filter { (category == null || it.category == category) && it.domain.contains(term, ignoreCase = true) }
+}
+
+internal data class AppItem(val pkg: String, val label: String, val system: Boolean)
 
 
+
+internal fun filterApps(apps: List<AppItem>, query: String, excluded: Set<String>, onlyExcluded: Boolean, orbot: Boolean): List<AppItem> {
+    val term = query.trim()
+    return apps.filter { app ->
+        (!orbot || app.pkg != AppProxy.ORBOT_PACKAGE) && (!onlyExcluded || app.pkg in excluded) &&
+            (term.isEmpty() || app.label.contains(term, true) || app.pkg.contains(term, true))
+    }
+}
 
 @Suppress("DEPRECATION")
 private fun loadApps(context: Context, selected: Set<String>, system: Boolean): List<AppItem> {
@@ -421,14 +449,16 @@ private fun loadApps(context: Context, selected: Set<String>, system: Boolean): 
         val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
         if (pkg == context.packageName) null else AppItem(pkg, info.loadLabel(pm).toString(), isSystem(pkg))
     }.distinctBy { it.pkg }
+    val launchableIds = launchable.mapTo(HashSet()) { it.pkg }
     val systemApps = if (!system) emptyList() else pm.getInstalledPackages(android.content.pm.PackageManager.GET_PERMISSIONS)
         .filter { info ->
-            info.packageName != context.packageName && launchable.none { it.pkg == info.packageName } &&
+            info.packageName != context.packageName && info.packageName !in launchableIds &&
                 info.requestedPermissions?.contains(android.Manifest.permission.INTERNET) == true
         }
         .map { info -> AppItem(info.packageName, info.applicationInfo?.loadLabel(pm)?.toString() ?: info.packageName, true) }
     val found = launchable + systemApps
-    val others = (if (installed(context, ANDROID_AUTO)) selected + ANDROID_AUTO else selected).filter { pkg -> found.none { it.pkg == pkg } }.map { pkg ->
+    val known = found.mapTo(HashSet()) { it.pkg }
+    val others = (if (installed(context, ANDROID_AUTO)) selected + ANDROID_AUTO else selected).filter { pkg -> pkg !in known }.map { pkg ->
         AppItem(pkg, runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg), isSystem(pkg))
     }
     return found + others
@@ -444,7 +474,14 @@ internal fun AppPickerDialog(selected: Set<String>, lockdown: Boolean, orbot: Bo
     )) { mutableStateOf(selected) }
     var query by rememberSaveable { mutableStateOf("") }
     var showSystem by rememberSaveable { mutableStateOf(false) }
-    val apps by produceState<List<AppItem>?>(null, showSystem) { value = null; value = withContext(Dispatchers.IO) { loadApps(context, selected, showSystem) } }
+    var onlyExcluded by rememberSaveable { mutableStateOf(false) }
+    val apps by produceState<List<AppItem>?>(null, showSystem) {
+        val included = chosen + selected
+        value = null
+        value = withContext(Dispatchers.IO) {
+            loadApps(context, included, showSystem).sortedWith(compareBy<AppItem>({ it.pkg !in selected }, { it.label.lowercase() }))
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -467,10 +504,11 @@ internal fun AppPickerDialog(selected: Set<String>, lockdown: Boolean, orbot: Bo
                 }
                 OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
                     label = { Text(stringResource(R.string.apps_search)) }, modifier = Modifier.fillMaxWidth())
+                FilterChip(selected = onlyExcluded, onClick = { onlyExcluded = !onlyExcluded },
+                    label = { Text(stringResource(R.string.filter_excluded, chosen.count { !orbot || it != AppProxy.ORBOT_PACKAGE })) })
                 val list = apps
                 if (list == null) Hint(stringResource(R.string.apps_loading)) else {
-                    val filtered = list.filterNot { orbot && it.pkg == AppProxy.ORBOT_PACKAGE }.filter { query.isBlank() || it.label.contains(query.trim(), true) || it.pkg.contains(query.trim(), true) }
-                        .sortedWith(compareBy<AppItem>({ it.pkg !in selected }, { it.label.lowercase() }))
+                    val filtered = remember(list, query, chosen, onlyExcluded, orbot) { filterApps(list, query, chosen, onlyExcluded, orbot) }
                     if (filtered.isEmpty()) Hint(stringResource(R.string.apps_none_found))
                     LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                         items(filtered, key = { it.pkg }) { app ->
@@ -507,7 +545,40 @@ private fun AppRow(app: AppItem, checked: Boolean, onChange: (Boolean) -> Unit) 
 }
 
 @Composable
-internal fun ProxyDialog(current: AppProxy?, busy: Boolean, openOrbot: () -> Unit, save: (AppProxy?) -> Unit, dismiss: () -> Unit) {
+private fun ProxyTestButton(proxy: AppProxy) {
+    val scope = rememberCoroutineScope()
+    var running by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<ProxyCheck.Result?>(null) }
+    OutlinedButton(enabled = !running, onClick = {
+        if (!running) {
+            running = true
+            result = null
+            scope.launch {
+                try {
+                    result = ProxyCheck.run(proxy)
+                } finally {
+                    running = false
+                }
+            }
+        }
+    }) {
+        Text(stringResource(if (running) R.string.proxy_test_running else R.string.proxy_test))
+    }
+    result?.let { outcome ->
+        val message = when (outcome) {
+            ProxyCheck.Result.VERIFIED -> R.string.proxy_test_ok
+            ProxyCheck.Result.UNREACHABLE -> R.string.proxy_test_unreachable
+            ProxyCheck.Result.TUNNEL -> R.string.proxy_test_tunnel
+            ProxyCheck.Result.TIMEOUT -> R.string.proxy_test_timeout
+            ProxyCheck.Result.TLS -> R.string.proxy_test_tls
+            ProxyCheck.Result.DNS -> R.string.proxy_test_dns
+        }
+        Hint(stringResource(message), if (outcome == ProxyCheck.Result.VERIFIED) MaterialTheme.colorScheme.primary else warning())
+    }
+}
+
+@Composable
+internal fun ProxyDialog(current: AppProxy?, busy: Boolean, compatible: Boolean, openOrbot: () -> Unit, save: (AppProxy?) -> Unit, dismiss: () -> Unit) {
     var kind by rememberSaveable { mutableStateOf(current?.kind) }
     var host by rememberSaveable { mutableStateOf(current?.host ?: "127.0.0.1") }
     var port by rememberSaveable { mutableStateOf(current?.port?.toString() ?: "1080") }
@@ -554,18 +625,79 @@ internal fun ProxyDialog(current: AppProxy?, busy: Boolean, openOrbot: () -> Uni
                     OutlinedTextField(value = port, onValueChange = { port = it.trim() },
                         label = { Text(stringResource(R.string.proxy_port)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    if (!compatible) Hint(stringResource(R.string.transport_picker_proxy_blocked), warning())
                     if (!valid) Hint(stringResource(R.string.proxy_invalid), warning())
+                    else kind?.let { selected ->
+                        key(selected, address, port) {
+                            ProxyTestButton(AppProxy(selected, address, port.toInt()))
+                        }
+                    }
                     Hint(stringResource(R.string.proxy_scope), warning())
                 }
                 if (busy) Hint(stringResource(R.string.proxy_busy))
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy && (kind == null || valid), onClick = {
+            TextButton(enabled = !busy && (kind == null || valid && compatible), onClick = {
                 save(kind?.let { AppProxy(it, address, port.toInt()) })
                 dismiss()
             }) { Text(stringResource(R.string.fallback_save)) }
         },
         dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } }
+    )
+}
+
+@Composable
+internal fun CompatibilityMode(active: Set<String>, lockdown: Boolean, save: (Set<String>) -> Unit) {
+    var preview by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val enabled = active.isNotEmpty()
+    val title = stringResource(R.string.compatibility_title)
+    SwitchRow(title, stringResource(R.string.compatibility_body), enabled) {
+        if (it) preview = true else save(emptySet())
+    }
+    if (!preview && !enabled) return
+    val labels by produceState<Map<String, String>?>(null, active, preview) {
+        value = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            org.dnsbunker.android.core.companionPackages.mapNotNull { pkg ->
+                runCatching {
+                    val info = pm.getApplicationInfo(pkg, 0)
+                    if (!info.enabled || pm.getPackagesForUid(info.uid)?.singleOrNull() != pkg) return@runCatching null
+                    pkg to pm.getApplicationLabel(info).toString()
+                }.getOrNull()
+            }.toMap()
+        }
+    }
+    if (enabled) {
+        Hint(active.sorted().joinToString(" · ") { labels?.get(it) ?: it }, warning())
+    }
+    if (preview) AlertDialog(
+        onDismissRequest = { preview = false },
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val apps = labels
+                when {
+                    apps == null -> Hint(stringResource(R.string.apps_loading))
+                    apps.isEmpty() -> Hint(stringResource(R.string.compatibility_empty))
+                    else -> {
+                        Hint(stringResource(R.string.compatibility_consent), warning())
+                        if (lockdown) Hint(stringResource(R.string.apps_lockdown), warning())
+                        for ((pkg, label) in apps) {
+                            Text(label, fontWeight = FontWeight.SemiBold)
+                            Hint(pkg)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !labels.isNullOrEmpty() && !lockdown, onClick = {
+                save(labels.orEmpty().keys.toSet())
+                preview = false
+            }) { Text(stringResource(R.string.apps_done)) }
+        },
+        dismissButton = { TextButton(onClick = { preview = false }) { Text(stringResource(R.string.cancel)) } }
     )
 }

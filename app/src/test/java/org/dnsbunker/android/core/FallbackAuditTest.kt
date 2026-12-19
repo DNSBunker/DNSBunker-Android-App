@@ -102,13 +102,27 @@ class FallbackAuditTest {
   TransportMemory.clear()
  }
 
+ @Test fun deepSleepCountsTowardFreshAndStaleExpiry() {
+  val query = DnsWire.healthQuery()
+  try {
+   DnsCache.store(query, answer(query))
+   assertTrue(requireNotNull(DnsCache.lookup(query)).fresh)
+   org.robolectric.shadows.ShadowSystemClock.simulateDeepSleep(java.time.Duration.ofSeconds(70))
+   assertFalse(requireNotNull(DnsCache.lookup(query)).fresh)
+   org.robolectric.shadows.ShadowSystemClock.simulateDeepSleep(java.time.Duration.ofMinutes(2))
+   assertNull(DnsCache.lookup(query))
+  } finally {
+   DnsCache.clear()
+  }
+ }
+
  @Test fun `fresh cache hits skip the network and stale ones answer while the server stalls`() = runBlocking {
   val controller=Robolectric.buildService(DnsVpnService::class.java).create()
   val slow=Fake("DoH/2 · IP"){delay(4_000);answer(it)}
   val client=DnsClient(controller.get(),null,DnsSettings(),transportOverride=listOf(slow))
   try {
    DnsCache.clear()
-   val q=DnsWire.healthQuery();val now=System.nanoTime()/1_000_000
+   val q=DnsWire.healthQuery();val now=android.os.SystemClock.elapsedRealtime()
    DnsCache.store(q,answer(q),now)
    val fresh=client.resolve(q);assertTrue(DnsWire.validResponse(q,fresh));assertEquals(0,slow.calls)
    DnsCache.clear();DnsCache.store(q,answer(q),now-90_000)

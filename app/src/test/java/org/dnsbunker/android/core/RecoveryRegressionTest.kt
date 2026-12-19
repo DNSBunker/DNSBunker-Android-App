@@ -35,6 +35,24 @@ class RecoveryRegressionTest {
         assertTrue(ANDROID_AUTO in settings.current().tunnelExclusions)
     }
 
+    @Test fun proxyCanChooseBetweenRemoteResolutionAndKnownAddresses() {
+        val controller = Robolectric.buildService(DnsVpnService::class.java).create()
+        try {
+            val network = org.robolectric.shadows.ShadowNetwork.newInstance(53)
+            val direct = ProtectedSockets(controller.get(), network)
+            assertEquals(DnsEndpoint.addresses, direct.dnsBunkerTargets(false))
+            for (kind in AppProxy.Kind.entries) {
+                val sockets = ProtectedSockets(controller.get(), network, AppProxy(kind, "127.0.0.1", 9050))
+                val target = sockets.dnsBunkerTargets(false).single()
+                assertTrue(target.isAnyLocalAddress)
+                assertEquals(DnsEndpoint.HOST, target.hostName)
+                assertEquals(DnsEndpoint.addresses, sockets.dnsBunkerTargets(true))
+            }
+        } finally {
+            controller.destroy()
+        }
+    }
+
     @Test fun proxyOutageNeverFallsBackToSystemOrRouterDns() = runBlocking {
         val controller = Robolectric.buildService(DnsVpnService::class.java).create()
         val network = org.robolectric.shadows.ShadowNetwork.newInstance(51)
@@ -65,6 +83,11 @@ class RecoveryRegressionTest {
         try {
             DnsClient(controller.get(), network, profile).use { client ->
                 assertTrue(client.transportNames().all { it.startsWith("DoH/2") || it.startsWith("DoT") })
+                val tls = requireNotNull(FallbackServer.parse("tls://192.0.2.1"))
+                assertEquals(null, client.testFallback(tls, null))
+                assertEquals(null, client.testFallback(servers.first(), proxy))
+                client.close()
+                assertEquals(null, client.testFallback(tls, proxy))
             }
             FallbackResolver(controller.get(), network, servers, proxy).use { resolver ->
                 val error = runCatching { resolver.resolve(DnsWire.healthQuery()) }.exceptionOrNull()

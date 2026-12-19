@@ -33,6 +33,7 @@ data class RuntimeSnapshot(
     val captivePortal: Boolean = false,
     val underlayValidated: Boolean = false,
     val underlayAvailable: Boolean = false,
+    val diagnosticsRunning: Boolean = false,
     val protocolHealth: List<ProtocolHealth> = emptyList(),
     val recentActivity: List<Long> = List(24) { 0L },
     val recentBlocked: List<Long> = List(24) { 0L },
@@ -60,6 +61,8 @@ data class RuntimeSnapshot(
     val lastActivityMillis: Long = 0,
 ) {
     val usingFallback: Boolean get() = underlayAvailable && fallbackActive && (status == ProtectionStatus.ACTIVE || status == ProtectionStatus.DEGRADED)
+    val canDiagnose: Boolean get() = underlayAvailable && !checkingDns && !diagnosticsRunning && !captivePortal &&
+        (status == ProtectionStatus.ACTIVE || status == ProtectionStatus.DEGRADED)
     val canReconnect: Boolean get() = (status == ProtectionStatus.DEGRADED || usingFallback) &&
         underlayAvailable && !checkingDns && !captivePortal && !clockWrong
 }
@@ -68,7 +71,16 @@ object AppState {
     private val timeLock=Any()
     private var bucket = System.nanoTime()/300_000_000_000L
     fun update(block: (RuntimeSnapshot)->RuntimeSnapshot) = snapshot.update(block)
-    fun recordQuery(elapsedMs: Long,isBlocked: Boolean,category:DnsWire.BlockCategory=if(isBlocked)DnsWire.BlockCategory.OTHER else DnsWire.BlockCategory.NONE,timing:QueryTiming=QueryTiming(false,0,elapsedMs),cached:Boolean=false) = synchronized(timeLock) {
+    fun recordQuery(
+        elapsedMs: Long,
+        isBlocked: Boolean,
+        category: DnsWire.BlockCategory = if (isBlocked) DnsWire.BlockCategory.OTHER else DnsWire.BlockCategory.NONE,
+        timing: QueryTiming = QueryTiming(false, 0, elapsedMs),
+        cached: Boolean = false,
+        source: AdvancedStatsSource = if (cached) AdvancedStatsSource.CACHE else AdvancedStatsSource.UPSTREAM,
+        transport: String? = null,
+    ) = synchronized(timeLock) {
+        AdvancedStats.record(source, transport, elapsedMs, isBlocked)
         val completedAt = System.currentTimeMillis()
         val result = when {
             isBlocked -> DnsActivity.BLOCKED
@@ -106,11 +118,13 @@ object AppState {
         if(shift>0) {bucket=now;update {it.copy(recentActivity=it.recentActivity.drop(shift)+List(shift){0L},recentBlocked=it.recentBlocked.drop(shift)+List(shift){0L})}}
     }
     fun recordFailure(reason:String) = update { it.copy(failures=it.failures+1,detail=reason) }
-    fun recordDnsFailure() {
+    fun recordDnsFailure() = synchronized(timeLock) {
+        AdvancedStats.recordFailure()
         val now = System.currentTimeMillis()
         update { it.copy(failures = it.failures + 1, lastActivity = DnsActivity.FAILED, lastActivityMillis = now) }
     }
     fun resetStatistics() = synchronized(timeLock) {
+        AdvancedStats.reset()
         BlockedLog.clear()
         bucket=System.nanoTime()/300_000_000_000L
         update { it.copy(lastActivity=null,lastActivityMillis=0,queries=0,blocked=0,blockedPro=0,blockedTif=0,blockedCti=0,blockedOther=0,failures=0,cacheHits=0,lastLatencyMillis=null,latencyTotalMillis=0,warmSamples=0,warmTotalMillis=0,lastWarmMillis=null,lastSetupMillis=null,

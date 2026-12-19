@@ -115,4 +115,93 @@ class AppProxyTest {
         assertFalse(PrivateDns.conflicts("opportunistic", false, null))
         assertFalse(PrivateDns.conflicts("off", false, null))
     }
+
+    @Test fun tricklingBytesCannotExtendTheProxyHandshakeIndefinitely() {
+        for (kind in AppProxy.Kind.entries) {
+            withProxy(kind, { socket ->
+                val input = socket.getInputStream()
+                val output = socket.getOutputStream()
+                val response = if (kind == AppProxy.Kind.HTTP) {
+                    val lines = input.bufferedReader()
+                    while (!lines.readLine().isNullOrEmpty()) {}
+                    "HTTP/1.1 200 OK\r\n\r\n".toByteArray()
+                } else {
+                    val data = DataInputStream(input)
+                    data.readFully(ByteArray(3))
+                    output.write(byteArrayOf(5, 0))
+                    data.readFully(ByteArray(10))
+                    byteArrayOf(5, 0, 0, 1, 0, 0, 0, 0, 0, 0)
+                }
+                try {
+                    for (byte in response) {
+                        output.write(byte.toInt())
+                        Thread.sleep(60)
+                    }
+                } catch (_: IOException) {}
+            }) { proxy ->
+                proxy.socket().use {
+                    assertThrows(java.net.SocketTimeoutException::class.java) {
+                        it.connect(InetSocketAddress("192.0.2.1", 443), 350)
+                    }
+                    assertTrue(it.isClosed)
+                }
+            }
+        }
+    }
+
+    @Test fun socksRejectsEmptyBoundName() {
+        withProxy(AppProxy.Kind.SOCKS5, { socket ->
+            val input = DataInputStream(socket.getInputStream())
+            val output = socket.getOutputStream()
+            input.readFully(ByteArray(3))
+            output.write(byteArrayOf(5, 0))
+            input.readFully(ByteArray(10))
+            output.write(byteArrayOf(5, 0, 0, 3, 0, 0, 0))
+        }) { proxy ->
+            proxy.socket().use {
+                assertThrows(IOException::class.java) { it.connect(InetSocketAddress("192.0.2.1", 443), 2000) }
+                assertTrue(it.isClosed)
+            }
+        }
+    }
+
+    @Test fun changingProxyInterruptsAStalledHandshake() {
+        val received = java.util.concurrent.CountDownLatch(1)
+        withProxy(AppProxy.Kind.SOCKS5, { socket ->
+            val input = DataInputStream(socket.getInputStream())
+            input.readFully(ByteArray(3))
+            received.countDown()
+            assertEquals(-1, input.read())
+        }) { proxy ->
+            val pending = PendingConnections()
+            val connection = pending.track(proxy.socket())
+            val task = FutureTask {
+                assertThrows(IOException::class.java) {
+                    connection.connect(InetSocketAddress("192.0.2.1", 853), 10000)
+                }
+            }
+            Thread(task).start()
+            try {
+                assertTrue(received.await(3, TimeUnit.SECONDS))
+                pending.close()
+                task.get(2, TimeUnit.SECONDS)
+                assertTrue(connection.isClosed)
+            } finally {
+                pending.close()
+            }
+        }
+    }
+
+    @Test fun closedTransportRejectsNewWorkAndLeavesTransferredSocketsAlone() {
+        val pending = PendingConnections()
+        Socket().use { transferred ->
+            pending.track(transferred)
+            pending.release(transferred)
+            pending.close()
+            assertFalse(transferred.isClosed)
+            val late = Socket()
+            assertThrows(IOException::class.java) { pending.track(late) }
+            assertTrue(late.isClosed)
+        }
+    }
 }

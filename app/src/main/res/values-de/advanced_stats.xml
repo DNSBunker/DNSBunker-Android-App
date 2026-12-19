@@ -1,0 +1,12 @@
+<resources>
+    <string name="advanced_stats_title">Erweiterte Statistik</string>
+    <string name="advanced_stats_privacy">Vergleiche Antwortzeiten und DNS-Quellen. Nur Summen und Zeiten bleiben im Arbeitsspeicher. Hier werden keine Domains erfasst. Beim Ausschalten werden diese Daten gelöscht.</string>
+    <string name="advanced_stats_empty">Warte auf die erste DNS-Anfrage.</string>
+    <string name="advanced_stats_totals">Beantwortet %1$s · Fehlgeschlagen %2$s</string>
+    <string name="advanced_stats_share">Anteil an allen beantworteten Anfragen je Quelle</string>
+    <string name="advanced_stats_cache">Lokaler Cache</string>
+    <string name="advanced_stats_fallback">Ersatz-DNS</string>
+    <string name="advanced_stats_router">DNS im lokalen Netz</string>
+    <string name="advanced_stats_counts">Beantwortet %1$s · Blockiert %2$s</string>
+    <string name="advanced_stats_times">Durchschnitt %1$s · Maximum %2$s</string>
+</resources>

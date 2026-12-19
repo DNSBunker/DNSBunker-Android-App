@@ -1,0 +1,19 @@
+<resources>
+    <string name="transport_picker_title">Protocolos DNS e identidad del servidor</string>
+    <string name="transport_picker_auto">Automático</string>
+    <string name="transport_picker_required">Elige al menos un protocolo disponible.</string>
+    <string name="transport_picker_scope">Se aplica a DNSBunker. Los servidores alternativos y la prueba HTTPS del proxy son independientes.</string>
+    <string name="transport_picker_reset">Restaurar selección automática</string>
+    <string name="transport_picker_protocols">Protocolos permitidos</string>
+    <string name="transport_picker_proxy">El proxy solo admite DoH/2 y DoT. Las otras opciones se conservan.</string>
+    <string name="transport_picker_native">QUIC no está disponible en este dispositivo.</string>
+    <string name="transport_picker_identity">Identidad del servidor</string>
+    <string name="transport_picker_certificate">Siempre se comprueba el certificado TLS. La IP puede ayudar si se bloquean nombres de servidor.</string>
+    <string name="transport_picker_sni">Solo nombre del servidor (SNI)</string>
+    <string name="transport_picker_ip">Solo IP directa</string>
+    <string name="transport_picker_proxy_blocked">Permite DoH/2 o DoT antes de activar el proxy.</string>
+    <string name="compatibility_title">Modo de compatibilidad</string>
+    <string name="compatibility_body">Excluir juntas las aplicaciones instaladas de coche, reloj y transmisión de pantalla.</string>
+    <string name="compatibility_consent">Estas aplicaciones evitan DNSBunker. Su DNS puede no estar cifrado. Al desactivar el modo se mantienen las excepciones manuales.</string>
+    <string name="compatibility_empty">No se encontraron aplicaciones compatibles. Puedes elegir aplicaciones manualmente.</string>
+</resources>
