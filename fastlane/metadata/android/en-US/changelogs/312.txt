@@ -1,0 +1,7 @@
+- Keep DNS protection running during public Wi-Fi sign-in with a temporary exception for the system login app.
+- Choose DNS protocols and IP or SNI, or keep automatic selection.
+- Test your proxy, view optional local statistics and filter blocked domains.
+- Preview compatibility exceptions for Android Auto, watches and casting.
+- Improved DNS caching, VPN recovery and update checks.
+
+Update directly from 0.3.9 or later. Earlier versions require a reinstall.

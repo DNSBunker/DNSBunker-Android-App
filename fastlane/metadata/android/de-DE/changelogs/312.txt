@@ -1,0 +1,7 @@
+- Bei der WLAN-Anmeldung bleibt das VPN aktiv. Nur die System-Anmelde-App kann eine befristete Ausnahme erhalten.
+- DNS-Protokolle und IP oder SNI auswählen oder die Automatik nutzen.
+- Proxy testen, lokale Statistiken aktivieren und blockierte Domains filtern.
+- Ausnahmen für Android Auto, Uhren und Casting vorab prüfen.
+- DNS-Cache, VPN-Wiederherstellung und Updates verbessert.
+
+Direktes Update ab 0.3.9. Ältere Versionen erfordern eine Neuinstallation.
