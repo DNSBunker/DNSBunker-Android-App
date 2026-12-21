@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PrivacyRegressionTest {
+    @Test fun `enterprise names stay private without trusted router DNS`() {
+        val zones = DnsPrivacyPolicy.localSuffixes("", emptyList())
+        for (suffix in listOf("corp", "intranet", "private")) {
+            val name = "printer.office.$suffix"
+            assertEquals(listOf("office.$suffix"), DnsPrivacyPolicy.networkSuffixes("office.$suffix"))
+            assertTrue(name, DnsPrivacyPolicy.isLocal(name.uppercase(java.util.Locale.ROOT) + ".", zones))
+            assertFalse(DnsPrivacyPolicy.isLocal("printer.not$suffix", zones))
+            assertFalse(DnsPrivacyPolicy.isLocal("$name.example.com", zones))
+        }
+    }
+
     @Test fun `private forward and reverse namespaces never use public DNS`() {
         listOf("printer.lan", "nas.home.arpa", "host.local", "localhost", "router", "a.onion",
             "1.2.168.192.in-addr.arpa", "1.16.172.in-addr.arpa", "1.31.172.in-addr.arpa",

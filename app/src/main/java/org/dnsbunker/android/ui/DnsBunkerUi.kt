@@ -33,15 +33,23 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Router
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -133,10 +141,10 @@ fun DnsBunkerTheme(content: @Composable () -> Unit) {
         surfaceContainerHigh = Color(0xFF15304F), surfaceContainerHighest = Color(0xFF1C3A5C), outline = Color(0xFF5B7899),
         error = Color(0xFFFFB4AB),
     ) else lightColorScheme(
-        primary = Blue, onPrimary = Color.White, secondary = Blue, onSecondary = Color.White, background = Color(0xFFF4F8FC),
-        onBackground = Navy, surface = Color.White, onSurface = Navy, surfaceVariant = Color(0xFFE2F0FC),
+        primary = Blue, onPrimary = Color.White, secondary = Blue, onSecondary = Color.White, background = Color(0xFFE2EDF7),
+        onBackground = Navy, surface = Color(0xFFF3F8FF), onSurface = Navy, surfaceVariant = Color(0xFFE2F0FC),
         onSurfaceVariant = Color(0xFF4B5F74), secondaryContainer = Color(0xFFE2F0FC), onSecondaryContainer = Blue,
-        surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF7FAFE), surfaceContainer = Color(0xFFF0F5FB),
+        surfaceContainerLowest = Color(0xFFF3F8FF), surfaceContainerLow = Color(0xFFF7FAFE), surfaceContainer = Color(0xFFF0F5FB),
         surfaceContainerHigh = Color(0xFFEAF1F9), surfaceContainerHighest = Color(0xFFDCE7F3), outline = Color(0xFF8397AC),
     )
     val wrap = TextStyle(lineBreak = LineBreak.Paragraph, hyphens = Hyphens.None)
@@ -198,9 +206,12 @@ private fun RuntimeSnapshot.isOff() = status == ProtectionStatus.OFF || status =
 @Composable
 fun DnsBunkerScreen(status: RuntimeSnapshot, preferences: DnsSettings, actions: ScreenActions) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val pageScroll = rememberScrollState()
+    val pagesState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val scrolls = listOf(rememberScrollState(), rememberScrollState(), rememberScrollState())
+    val pageScroll = scrolls[tab]
+    BackHandler(enabled = tab != 0) { tab = 0 }
     var showVpnDisclosure by remember { mutableStateOf(false) }
-    LaunchedEffect(tab) { pageScroll.scrollTo(0) }
+
     LaunchedEffect(Unit) { while (isActive) { delay(5000); AppState.advanceActivity() } }
 
     Scaffold(
@@ -208,7 +219,7 @@ fun DnsBunkerScreen(status: RuntimeSnapshot, preferences: DnsSettings, actions: 
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 val pages = listOf(
-                    stringResource(R.string.nav_protection) to Icons.Default.Security,
+                    stringResource(R.string.nav_protection) to Icons.Default.Dns,
                     stringResource(R.string.nav_statistics) to Icons.Default.BarChart,
                     stringResource(R.string.nav_settings) to Icons.Default.Settings,
                 )
@@ -225,12 +236,13 @@ fun DnsBunkerScreen(status: RuntimeSnapshot, preferences: DnsSettings, actions: 
         },
     ) { inset ->
         Column(
-            Modifier.fillMaxSize().padding(inset).verticalScroll(pageScroll).padding(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxSize().padding(inset).verticalScroll(pageScroll).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Wordmark()
-            when (tab) {
-                0 -> ProtectionPage(status, preferences.proxy, actions, onConnect = {
+            if (tab == 0) Wordmark()
+            pagesState.SaveableStateProvider(tab) {
+                when (tab) {
+                0 -> ProtectionPage(status, preferences.proxy, actions, onStatistics = { tab = 1 }, onConnect = {
                     when {
                         status.isOff() && status.privateDnsStrict -> actions.openPrivateDnsSettings()
                         status.isOff() -> showVpnDisclosure = true
@@ -239,6 +251,7 @@ fun DnsBunkerScreen(status: RuntimeSnapshot, preferences: DnsSettings, actions: 
                 })
                 1 -> StatisticsPage(status, preferences, actions)
                 else -> SettingsPage(status, preferences, actions)
+                }
             }
         }
     }
@@ -274,19 +287,30 @@ internal fun BunkerCard(modifier: Modifier = Modifier, content: @Composable Colu
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(20.dp),
-    ) { Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) }
+    ) { Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content) }
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            shape = RoundedCornerShape(20.dp),
-        ) { Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), content = content) }
+private fun SectionCard(title: String, icon: ImageVector, summary: String, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }
+            .padding(horizontal = 15.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                if (!open) Hint(summary)
+            }
+            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+        }
+        androidx.compose.animation.AnimatedVisibility(visible = open) {
+            Column(Modifier.padding(start = 15.dp, end = 15.dp, bottom = 8.dp)) {
+                RowDivider()
+                content()
+            }
+        }
     }
 }
 
@@ -294,7 +318,7 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
 private fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.16f))
 
 @Composable
-private fun ProtectionPage(status: RuntimeSnapshot, proxy: AppProxy?, actions: ScreenActions, onConnect: () -> Unit) {
+private fun ProtectionPage(status: RuntimeSnapshot, proxy: AppProxy?, actions: ScreenActions, onStatistics: () -> Unit, onConnect: () -> Unit) {
     var showPause by remember { mutableStateOf(false) }
     StatusHero(status, onConnect, actions.reconnect, onPause = { showPause = true }, onResume = actions.resume, onPortal = actions.openCaptivePortal)
     if (status.lockdown) BunkerCard {
@@ -306,7 +330,7 @@ private fun ProtectionPage(status: RuntimeSnapshot, proxy: AppProxy?, actions: S
         if (proxy.kind == AppProxy.Kind.ORBOT) TextButton(onClick = actions.openOrbot) { Text(stringResource(R.string.orbot_open)) }
     }
     if (showPause) PauseDialog(onPick = { showPause = false; actions.pause(it) }, onDismiss = { showPause = false })
-    if (status.status == ProtectionStatus.OFF && !status.privateDnsStrict) ExplainerCard()
+
     ServerStatusCard(status)
     if (status.clockWrong) BunkerCard {
         Text(stringResource(R.string.clock_title), fontWeight = FontWeight.Bold, color = warning())
@@ -320,6 +344,10 @@ private fun ProtectionPage(status: RuntimeSnapshot, proxy: AppProxy?, actions: S
         Text(stringResource(R.string.captive_body), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick = actions.openCaptivePortal) { Text(stringResource(R.string.open_captive)) }
     }
+    if (status.isOff()) {
+        if (!status.privateDnsStrict) ExplainerCard()
+        return
+    }
     val number = NumberFormat.getIntegerInstance()
     Metrics(
         stringResource(R.string.blocked_short) to number.format(status.blocked),
@@ -327,19 +355,19 @@ private fun ProtectionPage(status: RuntimeSnapshot, proxy: AppProxy?, actions: S
         stringResource(R.string.average_latency) to
             if (status.warmSamples > 0) stringResource(R.string.latency_value, status.warmTotalMillis / status.warmSamples) else "—",
     )
+    ActivityChart(status, onStatistics)
     BunkerCard {
         Text(stringResource(R.string.connection_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        InfoLine(stringResource(R.string.protocol), if (status.usingFallback) "—" else status.transport)
+        InfoLine(stringResource(R.string.cache_hits), number.format(status.cacheHits))
         InfoLine(stringResource(R.string.android_internet), stringResource(if (status.androidValidated) R.string.verified else R.string.pending))
-        InfoLine(stringResource(R.string.system_dns), stringResource(if (status.status == ProtectionStatus.ACTIVE && !status.usingFallback) R.string.verified else R.string.pending))
+        InfoLine(stringResource(R.string.system_dns), stringResource(if (status.primaryVerified) R.string.verified else R.string.pending))
         if (status.interceptPublicDns) Text(stringResource(R.string.strict_active), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
     }
-    ActivityChart(status)
 }
 
 @Composable
 private fun StatusHero(status: RuntimeSnapshot, onConnect: () -> Unit, onReconnect: () -> Unit, onPause: () -> Unit, onResume: () -> Unit, onPortal: () -> Unit) {
-    val active = status.status == ProtectionStatus.ACTIVE && !status.usingFallback && !status.checkingDns
+    val active = status.primaryVerified
     val target = when {
         active -> Green
         status.status == ProtectionStatus.ERROR -> Color(0xFFFF928B)
@@ -351,7 +379,9 @@ private fun StatusHero(status: RuntimeSnapshot, onConnect: () -> Unit, onReconne
     val fallback = status.usingFallback
     val title = protectionTitle(status)
     val detail = when {
-        status.privateDnsStrict && status.isOff() -> stringResource(R.string.private_dns_body)
+        status.status == ProtectionStatus.ACTIVE && !status.underlayAvailable -> stringResource(R.string.offline_detail)
+        status.privateDnsStrict && status.isOff() -> stringResource(R.string.private_dns_title)
+        active && status.transport.isNotBlank() && status.transport != "—" -> "dnsbunker.org  ·  ${status.transport}"
         fallback -> status.fallbackServer?.let { stringResource(R.string.fallback_custom_detail, it) }
             ?: stringResource(R.string.fallback_detail)
         status.status == ProtectionStatus.OFF || status.detail.isBlank() -> stringResource(R.string.off_detail)
@@ -363,34 +393,30 @@ private fun StatusHero(status: RuntimeSnapshot, onConnect: () -> Unit, onReconne
         status.status == ProtectionStatus.PAUSED -> Icons.Default.Pause
         status.status == ProtectionStatus.WIFI_EXEMPT || status.status == ProtectionStatus.PORTAL -> Icons.Default.Wifi
         status.status == ProtectionStatus.OFF -> Icons.Default.LockOpen
-        status.checkingDns || status.status == ProtectionStatus.STARTING -> Icons.Default.Security
+        status.checkingDns || status.status == ProtectionStatus.STARTING -> Icons.Default.Sync
         else -> Icons.Default.Warning
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF102E50), Color(0xFF06162E))))
-            .padding(horizontal = 20.dp, vertical = 18.dp).animateContentSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF102E46), Color(0xFF0A1B30))))
+            .padding(16.dp).animateContentSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(116.dp), contentAlignment = Alignment.Center) {
-            ProtectionEmblem(color, active)
-            Icon(symbol, contentDescription = null, tint = color, modifier = Modifier.size(36.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(46.dp).background(color.copy(alpha = .12f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                Icon(symbol, contentDescription = null, tint = color, modifier = Modifier.size(26.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = color, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                Text(detail, color = Color(0xFFD2E2F4), fontSize = 13.sp, lineHeight = 18.sp)
+            }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, color = Color.White, fontSize = 23.sp, lineHeight = 28.sp,
-                fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            Text(detail, color = Color(0xFFD2E2F4), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+        if (active || fallback) {
+            ActivitySignal(status, color)
+            LastDnsActivity(status)
         }
-        if (active && status.transport.isNotBlank() && status.transport != "—") {
-            Text("dnsbunker.org  ·  ${status.transport}", color = color, fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                modifier = Modifier.background(color.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 14.dp, vertical = 6.dp))
-        }
-        if (active || fallback) LastDnsActivity(status)
-        if (status.checkingDns && status.status == ProtectionStatus.DEGRADED) {
+        if (status.status == ProtectionStatus.STARTING || status.checkingDns && (status.status == ProtectionStatus.ACTIVE || status.status == ProtectionStatus.DEGRADED)) {
             androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         } else if (status.canReconnect) {
             Button(onClick = onReconnect, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
@@ -417,20 +443,35 @@ private fun StatusHero(status: RuntimeSnapshot, onConnect: () -> Unit, onReconne
             TextButton(onClick = onConnect, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(stringResource(R.string.stop)) }
         } else {
-            OutlinedButton(
-                onClick = onConnect,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-            ) {
-                Icon(Icons.Default.PowerSettingsNew, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.stop), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            }
-            if (!status.lockdown && status.status != ProtectionStatus.WIFI_EXEMPT) {
-                TextButton(onClick = onPause, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
-                    Icon(Icons.Default.Pause, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.pause_action))
+            val canPause = !status.lockdown && status.status != ProtectionStatus.WIFI_EXEMPT
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val stacked = maxWidth < (285 * LocalDensity.current.fontScale).dp
+                val stop: @Composable (Modifier) -> Unit = { modifier ->
+                    OutlinedButton(onClick = onConnect, modifier = modifier.heightIn(min = 48.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = .36f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                        Icon(Icons.Default.PowerSettingsNew, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.stop), textAlign = TextAlign.Center)
+                    }
+                }
+                val pause: @Composable (Modifier) -> Unit = { modifier ->
+                    Button(onClick = onPause, modifier = modifier.heightIn(min = 48.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .12f), contentColor = Color.White)) {
+                        Icon(Icons.Default.Pause, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.pause_action), textAlign = TextAlign.Center)
+                    }
+                }
+                if (!canPause) stop(Modifier.fillMaxWidth())
+                else if (stacked) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    pause(Modifier.fillMaxWidth())
+                    stop(Modifier.fillMaxWidth())
+                } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pause(Modifier.weight(1f))
+                    stop(Modifier.weight(1f))
                 }
             }
         }
@@ -457,51 +498,36 @@ private fun LastDnsActivity(status: RuntimeSnapshot) {
 }
 
 @Composable
-private fun ProtectionEmblem(color: Color, active: Boolean) {
-    val reveal = remember { Animatable(1f) }
-    LaunchedEffect(active) {
-        if (active) {
-            reveal.snapTo(0f)
-            reveal.animateTo(1f, tween(900))
-        } else reveal.snapTo(1f)
+private fun ActivitySignal(status: RuntimeSnapshot, color: Color) {
+    val progress = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    var lastCount by remember { mutableStateOf(status.queries + status.failures) }
+    val count = status.queries + status.failures
+    LaunchedEffect(count) {
+        val increased = count > lastCount
+        lastCount = count
+        if (increased && status.lastActivity != null && !progress.isRunning) {
+            scope.launch {
+                progress.snapTo(0f)
+                progress.animateTo(1f, tween(740))
+            }
+        }
     }
-    Canvas(Modifier.fillMaxSize()) {
-        val unit = minOf(size.width, size.height) / 116f
-        val radius = 52f * unit
-        val progress = reveal.value
-        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = .21f), Color.Transparent),
-            center, radius * 1.1f), radius * 1.1f)
-        for (side in listOf(-1f, 1f)) {
-            for (i in -2..2) {
-                val y = center.y + i * unit * 13f
-                val inner = center.x + side * (radius + 8f * unit)
-                val outer = center.x + side * (size.width / 2 - 4f * unit)
-                if (size.width > 140f * unit) {
-                    drawLine(Brush.linearGradient(listOf(color.copy(alpha = .32f), color.copy(alpha = 0f)),
-                        Offset(inner, y), Offset(outer, y)), Offset(inner, y), Offset(outer, y), unit)
-                    drawCircle(color.copy(alpha = .5f), 1.6f * unit, Offset(inner, y))
-                }
-            }
-        }
-        drawCircle(color.copy(alpha = .2f), radius, style = Stroke(unit))
-        if (active && progress < 1f) {
-            drawCircle(color.copy(alpha = .65f * (1f - progress)), radius * (.74f + progress * .38f),
-                style = Stroke(2f * unit))
-        }
-        translate(center.x, center.y) {
-            val shield = Path().apply {
-                moveTo(0f, -39f * unit)
-                quadraticTo(15f * unit, -30f * unit, 32f * unit, -27f * unit)
-                lineTo(32f * unit, -4f * unit)
-                cubicTo(32f * unit, 18f * unit, 15f * unit, 33f * unit, 0f, 40f * unit)
-                cubicTo(-15f * unit, 33f * unit, -32f * unit, 18f * unit, -32f * unit, -4f * unit)
-                lineTo(-32f * unit, -27f * unit)
-                quadraticTo(-15f * unit, -30f * unit, 0f, -39f * unit)
-                close()
-            }
-            drawPath(shield, Brush.verticalGradient(listOf(color.copy(alpha = .32f), Color(0xFF09223F)),
-                -39f * unit, 40f * unit))
-            drawPath(shield, color, style = Stroke(2.5f * unit))
+    val tone = when (status.lastActivity) {
+        DnsActivity.FAILED -> Amber
+        DnsActivity.BLOCKED -> Accent
+        else -> color
+    }
+    Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+        val y = center.y
+        val x = progress.value * size.width
+        drawLine(Muted.copy(alpha = .25f), Offset(0f, y), Offset(size.width, y), 2.dp.toPx())
+        if (progress.value < 1f) {
+            val head = Offset(x, y)
+            val tail = Offset(x - size.width * .32f, y)
+            val ink = tone.copy(alpha = (1f - progress.value).coerceIn(0f, .25f) * 4f)
+            drawLine(Brush.linearGradient(listOf(Color.Transparent, ink), tail, head), tail, head, 2.dp.toPx())
+            drawCircle(ink, 3.dp.toPx(), head)
         }
     }
 }
@@ -563,7 +589,6 @@ private fun StatisticsPage(status: RuntimeSnapshot, settings: DnsSettings, actio
     PageTitle(stringResource(R.string.statistics_title), stringResource(R.string.session_only))
     Impact(status)
     BlockedDomainsCard(settings.rememberBlocked, actions.setRememberBlocked)
-    ActivityChart(status)
     AdvancedStatsCard(settings.advancedStats, actions.setAdvancedStats)
     Metrics(
         stringResource(R.string.failure_count) to number.format(status.failures),
@@ -571,7 +596,7 @@ private fun StatisticsPage(status: RuntimeSnapshot, settings: DnsSettings, actio
     )
     BunkerCard {
         Text(stringResource(R.string.connection_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        InfoLine(stringResource(R.string.protocol), if (status.usingFallback) "—" else status.transport)
+        InfoLine(stringResource(R.string.protocol), if (status.primaryVerified) status.transport else "—")
         InfoLine(stringResource(R.string.connect_latency), status.lastSetupMillis?.let { stringResource(R.string.latency_value, it) } ?: "—")
         InfoLine(stringResource(R.string.wall_latency), status.lastLatencyMillis?.let { stringResource(R.string.latency_value, it) } ?: "—")
         InfoLine(stringResource(R.string.cache_hits), number.format(status.cacheHits))
@@ -654,37 +679,69 @@ private fun Impact(status: RuntimeSnapshot) {
 }
 
 @Composable
-private fun ActivityChart(status: RuntimeSnapshot) {
-    val primary = MaterialTheme.colorScheme.primary
-    val muted = MaterialTheme.colorScheme.surfaceVariant
-    BunkerCard {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.activity_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Hint(stringResource(R.string.activity_subtitle))
+private fun ActivityChart(status: RuntimeSnapshot, onStatistics: () -> Unit) {
+    val primary = if (isSystemInDarkTheme()) Accent else Blue
+    val blocked = warning()
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .19f)
+    val data = status.recentActivity
+    val filtered = status.recentBlocked
+    val peak = (data.maxOrNull() ?: 0L).coerceAtLeast(1)
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(480)) }
+    val heights = data.map { androidx.compose.animation.core.animateFloatAsState(it.toFloat() / peak, tween(330), label = "queries") }
+    val portions = filtered.map { androidx.compose.animation.core.animateFloatAsState(it.toFloat() / peak, tween(330), label = "blocked") }
+    val number = NumberFormat.getIntegerInstance()
+    BunkerCard(Modifier.clip(RoundedCornerShape(20.dp)).clickable(
+        role = Role.Button, onClickLabel = stringResource(R.string.statistics_title), onClick = onStatistics)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.activity_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Hint(stringResource(R.string.activity_subtitle))
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (status.recentActivity.all { it == 0L }) Hint(stringResource(R.string.activity_empty))
-        Canvas(Modifier.fillMaxWidth().height(72.dp)) {
-            val max = (status.recentActivity.maxOrNull() ?: 0L).coerceAtLeast(1)
-            val width = size.width / 24
-            status.recentActivity.forEachIndexed { index, value ->
-                val h = (value.toFloat() / max * size.height).coerceAtLeast(2.dp.toPx())
-                drawRoundRect(if (value == 0L) muted else primary.copy(alpha = .65f), Offset(index * width, size.height - h),
-                    Size(width * .65f, h), CornerRadius(2.dp.toPx()))
-                if (status.recentBlocked[index] > 0) {
-                    val bh = status.recentBlocked[index].toFloat() / max * size.height
-                    drawRect(Accent, Offset(index * width, size.height - bh), Size(width * .65f, bh))
+        if (data.all { it == 0L }) {
+            Hint(stringResource(R.string.activity_empty))
+        } else {
+            Canvas(Modifier.fillMaxWidth().height(80.dp)) {
+                val step = size.width / data.size
+                for (line in 0..3) {
+                    val y = size.height * line / 3
+                    drawLine(muted, Offset(0f, y), Offset(size.width, y), 1f)
                 }
+                for (index in data.indices) {
+                    val scale = size.height * reveal.value
+                    val height = (heights[index].value * scale).coerceAtLeast(2.dp.toPx())
+                    val segment = (portions[index].value * scale).coerceIn(0f, height)
+                    val x = step * (index + .17f)
+                    val radius = CornerRadius(2.dp.toPx())
+                    drawRoundRect(if (data[index] == 0L) muted else primary, Offset(x, size.height - height),
+                        Size(step * .66f, height), radius)
+                    if (segment > 0) drawRoundRect(blocked, Offset(x, size.height - segment), Size(step * .66f, segment), radius)
+                }
+            }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                ChartKey(primary, stringResource(R.string.answered), number.format(data.sum()))
+                ChartKey(blocked, stringResource(R.string.blocked_short), number.format(filtered.sum()))
             }
         }
     }
 }
 
 @Composable
+private fun ChartKey(color: Color, label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(8.dp).background(color, RoundedCornerShape(3.dp)))
+        Hint("$label · $value")
+    }
+}
+
+@Composable
 private fun protectionTitle(snapshot: RuntimeSnapshot): String {
-    if (snapshot.checkingDns && snapshot.status == ProtectionStatus.DEGRADED && !snapshot.usingFallback) return stringResource(R.string.live_checking)
+    if (snapshot.checkingDns && (snapshot.status == ProtectionStatus.ACTIVE || snapshot.status == ProtectionStatus.DEGRADED) && !snapshot.usingFallback) return stringResource(R.string.live_checking)
     if (snapshot.usingFallback) return stringResource(if (snapshot.fallbackServer == null) R.string.fallback_mode_system else R.string.fallback_mode_custom)
     return stringResource(when (snapshot.status) {
-        ProtectionStatus.ACTIVE -> R.string.status_active
+        ProtectionStatus.ACTIVE -> if (snapshot.primaryVerified) R.string.status_active else R.string.status_degraded
         ProtectionStatus.OFF -> R.string.status_off
         ProtectionStatus.STARTING -> R.string.status_starting
         ProtectionStatus.WIFI_EXEMPT -> R.string.status_exempt
@@ -699,15 +756,20 @@ private fun protectionTitle(snapshot: RuntimeSnapshot): String {
 private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions: ScreenActions) {
     var confirmInterception by remember { mutableStateOf(false) }
     var confirmWifi by remember { mutableStateOf(false) }
-    val hasWifiRules = settings.exemptSsids.isNotEmpty() || settings.trustedLocalDnsSsids.isNotEmpty()
+    val direct = settings.proxy == null
+    val wifiAvailable = direct && !status.lockdown && !status.captivePortal
+    val routerAvailable = direct && !status.captivePortal
+    val hasWifiRules = (wifiAvailable && settings.exemptSsids.isNotEmpty()) ||
+        (routerAvailable && settings.splitDnsEnabled && settings.allowLocalPlaintext && settings.trustedLocalDnsSsids.isNotEmpty())
     val offerBackgroundLocation = hasWifiRules && status.wifiLocationReady && !status.backgroundLocation
-    var hadWifiRules by rememberSaveable { mutableStateOf(hasWifiRules) }
-    var showLocationOffer by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(hasWifiRules) {
-        if (hasWifiRules != hadWifiRules) showLocationOffer = offerBackgroundLocation
-        hadWifiRules = hasWifiRules
-    }
     var confirmRouter by remember { mutableStateOf(false) }
+    var showLocationOffer by rememberSaveable { mutableStateOf(false) }
+    var waitingForRule by remember { mutableStateOf(false) }
+    LaunchedEffect(hasWifiRules, direct) {
+        if (waitingForRule && offerBackgroundLocation) showLocationOffer = true
+        waitingForRule = false
+        if (!direct) showLocationOffer = false
+    }
     var confirmBattery by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showProxy by rememberSaveable { mutableStateOf(false) }
@@ -717,7 +779,24 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
 
     PageTitle(stringResource(R.string.nav_settings))
 
-    SectionCard(stringResource(R.string.section_protection)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(horizontal = 15.dp)) {
+            TransportPicker(settings.transportSelection, settings.proxy != null, actions.setTransportSelection)
+            RowDivider()
+            ExpandableRow(stringResource(R.string.encrypted_only_title), stringResource(R.string.encrypted_only_body))
+            RowDivider()
+            LinkRow(stringResource(R.string.proxy_title), settings.proxy?.label ?: stringResource(R.string.proxy_off)) { showProxy = true }
+            if (!direct) Hint(stringResource(R.string.proxy_rules_paused), warning())
+            RowDivider()
+            LinkRow(stringResource(R.string.fallback_title), fallbackSummary(settings), highlight = settings.effectiveFallbackMode == org.dnsbunker.android.core.FallbackMode.SYSTEM) {
+                showFallback = true
+            }
+        }
+    }
+
+    SectionCard(stringResource(R.string.section_protection), Icons.Default.Tune,
+        stringResource(R.string.watchdog) + " · " + stringResource(R.string.always_on_title)) {
         if (!status.lockdown) SwitchRow(stringResource(R.string.strict_title), stringResource(R.string.strict_body), settings.interceptPublicDns) {
             if (it) confirmInterception = true else actions.setInterception(false)
         }
@@ -728,18 +807,7 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
             SwitchRow(stringResource(R.string.captive_auto_title), stringResource(R.string.captive_auto_body), settings.captiveAuto, actions.setCaptiveAuto)
         }
         RowDivider()
-        TransportPicker(settings.transportSelection, settings.proxy != null, actions.setTransportSelection)
-        RowDivider()
-        ExpandableRow(stringResource(R.string.encrypted_only_title), stringResource(R.string.encrypted_only_body))
-        RowDivider()
-        LinkRow(stringResource(R.string.proxy_title), settings.proxy?.label ?: stringResource(R.string.proxy_off)) { showProxy = true }
-        if (settings.proxy != null) Hint(stringResource(R.string.proxy_scope))
-        RowDivider()
-        LinkRow(stringResource(R.string.fallback_title), fallbackSummary(settings), highlight = settings.effectiveFallbackMode == org.dnsbunker.android.core.FallbackMode.SYSTEM) {
-            showFallback = true
-        }
-        RowDivider()
-        if (!status.lockdown) SwitchRow(stringResource(R.string.bypass_title), stringResource(R.string.bypass_body), settings.allowBypass, actions.setAllowBypass)
+        if (wifiAvailable) SwitchRow(stringResource(R.string.bypass_title), stringResource(R.string.bypass_body), settings.allowBypass, actions.setAllowBypass)
         if (android.os.Build.VERSION.SDK_INT >= 24) {
             RowDivider()
             Hint(stringResource(R.string.lockdown_warning), warning())
@@ -752,14 +820,20 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         }
     }
 
-    SectionCard(stringResource(R.string.section_wifi)) {
+    if (direct) SectionCard(stringResource(R.string.section_wifi), Icons.Default.Wifi,
+        when {
+            status.lockdown -> stringResource(R.string.wifi_lockdown_paused)
+            status.captivePortal -> stringResource(R.string.captive_title)
+            settings.exemptSsids.isEmpty() -> stringResource(R.string.no_exceptions)
+            else -> stringResource(R.string.wifi_exceptions) + " · " + settings.exemptSsids.size
+        }) {
         TextRow(stringResource(R.string.wifi_exceptions), stringResource(R.string.wifi_exceptions_body))
         status.currentWifi?.let { name ->
             val state = protectionTitle(status)
             Hint(stringResource(R.string.current_wifi, name) + " · " + state, MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(6.dp))
         }
-        if (!status.wifiLocationReady) {
+        if (wifiAvailable && !status.wifiLocationReady) {
             Hint(stringResource(R.string.wifi_needs_location), warning())
             TextButton(onClick = actions.openLocationSettings) { Text(stringResource(R.string.pdns_open)) }
         }
@@ -770,14 +844,16 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         }
         if (settings.exemptSsids.isEmpty()) Hint(stringResource(R.string.no_exceptions))
         NetworkList(settings.exemptSsids, actions.removeExemptWifi)
-        OutlinedButton(onClick = { confirmWifi = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        if (wifiAvailable) OutlinedButton(onClick = { confirmWifi = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Icon(Icons.Default.Wifi, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_exception))
         }
         Hint(stringResource(R.string.wifi_warning), warning())
         Spacer(Modifier.height(8.dp))
     }
 
-    SectionCard(stringResource(R.string.section_apps)) {
+    val count = settings.tunnelExclusions.size
+    SectionCard(stringResource(R.string.section_apps), Icons.Default.Apps,
+        if (count == 0) stringResource(R.string.apps_none) else pluralStringResource(R.plurals.apps_excluded, count, count)) {
         val context = LocalContext.current
         CompatibilityMode(settings.compatibilityApps, status.lockdown, actions.setCompatibilityApps)
         RowDivider()
@@ -786,16 +862,16 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
                 ANDROID_AUTO in settings.appExclusions, actions.setAndroidAuto)
             RowDivider()
         }
-        val count = settings.tunnelExclusions.size
         LinkRow(stringResource(R.string.apps_title),
             if (count == 0) stringResource(R.string.apps_none) else pluralStringResource(R.plurals.apps_excluded, count, count)) { showApps = true }
         if (status.lockdown && count > 0) { Hint(stringResource(R.string.apps_lockdown), warning()); Spacer(Modifier.height(8.dp)) }
     }
 
-    SectionCard(stringResource(R.string.section_local)) {
+    if (direct) SectionCard(stringResource(R.string.section_local), Icons.Default.Router,
+        stringResource(if (status.captivePortal) R.string.captive_title else R.string.local_devices)) {
         TextRow(stringResource(R.string.local_devices), stringResource(R.string.local_devices_body))
         RowDivider()
-        if (settings.proxy != null) Hint(stringResource(R.string.proxy_scope), warning())
+        if (!routerAvailable) Hint(stringResource(R.string.captive_title), warning())
         else {
             SwitchRow(stringResource(R.string.split_dns), stringResource(R.string.split_dns_body), settings.splitDnsEnabled, actions.setSplitDns)
             if (settings.splitDnsEnabled) {
@@ -811,7 +887,7 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
                 }
                 if (settings.allowLocalPlaintext) {
                     NetworkList(settings.trustedLocalDnsSsids, actions.removeTrustedWifi)
-                    OutlinedButton(onClick = actions.addTrustedWifi, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    OutlinedButton(onClick = { waitingForRule = true; actions.addTrustedWifi() }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         Icon(Icons.Default.Wifi, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.trust_wifi))
                     }
                 }
@@ -821,7 +897,8 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         Spacer(Modifier.height(8.dp))
     }
 
-    SectionCard(stringResource(R.string.section_advanced)) {
+    SectionCard(stringResource(R.string.section_advanced), Icons.Default.Settings,
+        stringResource(R.string.padding_title)) {
         SwitchRow(stringResource(R.string.padding_title), stringResource(R.string.padding_body), settings.ednsPaddingEnabled, actions.setPadding)
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             RowDivider()
@@ -834,7 +911,13 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         }
     }
 
-    SectionCard(stringResource(R.string.section_about)) {
+    SectionCard(stringResource(R.string.update_channel), Icons.Default.Refresh,
+        updateText(status) ?: "DNSBunker " + BuildConfig.VERSION_NAME) {
+        SwitchRow(stringResource(R.string.update_auto_title), stringResource(R.string.update_auto_body), settings.updateCheck, actions.setAutoUpdate)
+        RowDivider()
+        LinkRow(stringResource(R.string.update_check_now), updateText(status), onClick = actions.checkUpdates)
+    }
+    SectionCard(stringResource(R.string.section_about), Icons.Default.Info, "DNSBunker " + BuildConfig.VERSION_NAME) {
         ExpandableRow(stringResource(R.string.about_title), aboutText())
         RowDivider()
         ExpandableRow(stringResource(R.string.protection_scope), stringResource(R.string.scope_notice))
@@ -853,10 +936,6 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         LinkRow(stringResource(R.string.source_code), SOURCE_URL.removePrefix("https://")) { uri(SOURCE_URL) }
         RowDivider()
         LinkRow(stringResource(R.string.third_party), null) { showLicenses = true }
-        RowDivider()
-        SwitchRow(stringResource(R.string.update_auto_title), stringResource(R.string.update_auto_body), settings.updateCheck, actions.setAutoUpdate)
-        RowDivider()
-        LinkRow(stringResource(R.string.update_check_now), updateText(status), onClick = actions.checkUpdates)
         RowDivider()
         TextRow(stringResource(R.string.version_line, BuildConfig.VERSION_NAME, LICENSE_ID), stringResource(R.string.footer))
     }
@@ -884,14 +963,14 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
             TextButton(onClick = { showLocationOffer = false }) { Text(stringResource(R.string.bg_location_later)) }
         },
     )
-    if (confirmWifi) AlertDialog(
+    if (confirmWifi && wifiAvailable) AlertDialog(
         onDismissRequest = { confirmWifi = false },
         title = { Text(stringResource(R.string.wifi_confirm_title)) },
         text = { Text(stringResource(R.string.wifi_confirm_body)) },
-        confirmButton = { TextButton(onClick = { confirmWifi = false; actions.addExemptWifi() }) { Text(stringResource(R.string.confirm_exception)) } },
+        confirmButton = { TextButton(onClick = { confirmWifi = false; waitingForRule = true; actions.addExemptWifi() }) { Text(stringResource(R.string.confirm_exception)) } },
         dismissButton = { TextButton(onClick = { confirmWifi = false }) { Text(stringResource(R.string.cancel)) } },
     )
-    if (confirmRouter) AlertDialog(
+    if (confirmRouter && routerAvailable && settings.splitDnsEnabled) AlertDialog(
         onDismissRequest = { confirmRouter = false },
         title = { Text(stringResource(R.string.local_confirm_title)) },
         text = { Text(stringResource(R.string.local_confirm_body)) },

@@ -106,9 +106,11 @@ internal fun fallbackSummary(settings: org.dnsbunker.android.core.DnsSettings): 
 @Composable
 internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<String>, status: RuntimeSnapshot, test: (List<String>) -> Unit,
     onSave: (FallbackMode, List<String>) -> Unit, onDismiss: () -> Unit) {
-    var chosen by rememberSaveable { mutableStateOf(if (proxied && mode == FallbackMode.SYSTEM) FallbackMode.KILLSWITCH else mode) }
+    var chosen by rememberSaveable(proxied, mode) { mutableStateOf(if (proxied && mode == FallbackMode.SYSTEM) FallbackMode.KILLSWITCH else mode) }
     var list by rememberSaveable { mutableStateOf(servers) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { org.dnsbunker.android.core.AppState.update { it.copy(fallbackTests = emptyMap()) } }
+    androidx.compose.runtime.LaunchedEffect(proxied, status.captivePortal, status.underlayAvailable) {
+        org.dnsbunker.android.core.AppState.update { if (it.fallbackTesting) it else it.copy(fallbackTests = emptyMap()) }
+    }
     var input by rememberSaveable { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
     val usable = remember(list, proxied) {
@@ -132,7 +134,7 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
-                    Triple(FallbackMode.KILLSWITCH, R.string.fallback_mode_killswitch, R.string.fallback_mode_killswitch_body),
+                    Triple(FallbackMode.KILLSWITCH, R.string.fallback_mode_killswitch, if (proxied) R.string.proxy_killswitch_body else R.string.fallback_mode_killswitch_body),
                     Triple(FallbackMode.SYSTEM, R.string.fallback_mode_system, R.string.fallback_mode_system_body),
                     Triple(FallbackMode.CUSTOM, R.string.fallback_mode_custom, R.string.fallback_mode_custom_body),
                 ).filterNot { proxied && it.first == FallbackMode.SYSTEM }.forEach { (value, title, body) ->
@@ -176,11 +178,11 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.weight(1f)) {
                                 if (server !in usable)
-                                    Hint(stringResource(R.string.proxy_scope), warning())
+                                    Hint(stringResource(R.string.proxy_fallback_skipped), warning())
                                 Text(breakable(server), fontFamily = FontFamily.Monospace, fontSize = 13.sp,
                                     style = LocalTextStyle.current.copy(hyphens = androidx.compose.ui.text.style.Hyphens.None,
                                         lineBreak = androidx.compose.ui.text.style.LineBreak.Simple))
-                                if (status.fallbackTests.containsKey(server)) {
+                                if (server in usable && status.underlayAvailable && !status.captivePortal && status.fallbackTests.containsKey(server)) {
                                     val result = status.fallbackTests[server]
                                     Text(if (result != null) stringResource(R.string.fallback_test_ok, result.first, result.second) else stringResource(R.string.fallback_test_failed),
                                         fontSize = 12.sp, color = if (result != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
@@ -193,11 +195,12 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
                         }
                     }
                     if (usable.isNotEmpty()) {
-                        val running = status.underlayAvailable && (status.status == ProtectionStatus.ACTIVE || status.status == ProtectionStatus.DEGRADED)
-                        OutlinedButton(onClick = { test(usable) }, enabled = running && !status.fallbackTesting) {
+                        val running = status.underlayAvailable && !status.captivePortal &&
+                            (status.status == ProtectionStatus.ACTIVE || status.status == ProtectionStatus.DEGRADED)
+                        OutlinedButton(onClick = { test(usable) }, enabled = running && status.canDiagnose && !status.fallbackTesting) {
                             Text(stringResource(if (status.fallbackTesting) R.string.fallback_test_running else R.string.fallback_test))
                         }
-                        if (!running) Hint(stringResource(R.string.fallback_test_needs_protection))
+                        if (!running) Hint(stringResource(if (status.captivePortal) R.string.captive_title else R.string.fallback_test_needs_protection))
                     }
                     if (list.size < FallbackServer.LIMIT) {
                         OutlinedTextField(value = input, onValueChange = { input = it.trim(); invalid = false }, singleLine = true,
@@ -205,11 +208,15 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
                             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { addPending() }),
                             placeholder = { Text("tls://dns.example", fontFamily = FontFamily.Monospace) }, modifier = Modifier.fillMaxWidth())
-                        if (invalid) Hint(stringResource(R.string.fallback_invalid), MaterialTheme.colorScheme.error)
-                        TextButton(onClick = { addPending() }) { Text(stringResource(R.string.fallback_add)) }
+                        if (invalid) Hint(stringResource(if (proxied) R.string.proxy_fallback_formats else R.string.fallback_invalid), MaterialTheme.colorScheme.error)
+                        TextButton(enabled = input.isNotBlank(), onClick = { addPending() }) { Text(stringResource(R.string.fallback_add)) }
                     }
-                    Hint(stringResource(R.string.fallback_formats))
-                    Hint(stringResource(if (proxied) R.string.proxy_scope else R.string.fallback_bootstrap_hint))
+                    if (proxied) {
+                        if (!invalid) Hint(stringResource(R.string.proxy_fallback_formats))
+                    } else {
+                        Hint(stringResource(R.string.fallback_formats))
+                        Hint(stringResource(R.string.fallback_bootstrap_hint))
+                    }
                 }
             }
         },
@@ -580,10 +587,24 @@ private fun ProxyTestButton(proxy: AppProxy) {
 @Composable
 internal fun ProxyDialog(current: AppProxy?, busy: Boolean, compatible: Boolean, openOrbot: () -> Unit, save: (AppProxy?) -> Unit, dismiss: () -> Unit) {
     var kind by rememberSaveable { mutableStateOf(current?.kind) }
-    var host by rememberSaveable { mutableStateOf(current?.host ?: "127.0.0.1") }
-    var port by rememberSaveable { mutableStateOf(current?.port?.toString() ?: "1080") }
-    val address = if (kind == AppProxy.Kind.ORBOT) "127.0.0.1" else host
-    val valid = AppProxy.valid(address, port.toIntOrNull() ?: 0)
+    var socksHost by rememberSaveable { mutableStateOf(current?.takeIf { it.kind == AppProxy.Kind.SOCKS5 }?.host ?: "127.0.0.1") }
+    var httpHost by rememberSaveable { mutableStateOf(current?.takeIf { it.kind == AppProxy.Kind.HTTP }?.host ?: "127.0.0.1") }
+    var socksPort by rememberSaveable { mutableStateOf(current?.takeIf { it.kind == AppProxy.Kind.SOCKS5 }?.port?.toString() ?: "1080") }
+    var httpPort by rememberSaveable { mutableStateOf(current?.takeIf { it.kind == AppProxy.Kind.HTTP }?.port?.toString() ?: "8080") }
+    var orbotPort by rememberSaveable { mutableStateOf(current?.takeIf { it.kind == AppProxy.Kind.ORBOT }?.port?.toString() ?: "9050") }
+    val address = when (kind) {
+        AppProxy.Kind.ORBOT -> "127.0.0.1"
+        AppProxy.Kind.HTTP -> httpHost
+        else -> socksHost
+    }
+    val port = when (kind) {
+        AppProxy.Kind.ORBOT -> orbotPort
+        AppProxy.Kind.HTTP -> httpPort
+        else -> socksPort
+    }
+    val candidate = kind?.let { selected ->
+        port.toIntOrNull()?.takeIf { AppProxy.valid(address, it) }?.let { AppProxy(selected, address, it) }
+    }
     val context = LocalContext.current
     val orbotInstalled = remember(context) { installed(context, AppProxy.ORBOT_PACKAGE) }
     AlertDialog(
@@ -592,16 +613,9 @@ internal fun ProxyDialog(current: AppProxy?, busy: Boolean, compatible: Boolean,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(null, AppProxy.Kind.ORBOT, AppProxy.Kind.SOCKS5, AppProxy.Kind.HTTP).forEach { option ->
-                    Row(Modifier.fillMaxWidth().selectable(kind == option, role = Role.RadioButton) {
-                        if (kind != option) {
-                            kind = option
-                            port = when (option) {
-                                AppProxy.Kind.ORBOT -> "9050"
-                                AppProxy.Kind.HTTP -> "8080"
-                                else -> "1080"
-                            }
-                        }
-                    }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(kind == option, role = Role.RadioButton) {
+                        kind = option
+                    }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = kind == option, onClick = null)
                         Spacer(Modifier.width(10.dp))
                         Text(when (option) {
@@ -619,18 +633,25 @@ internal fun ProxyDialog(current: AppProxy?, busy: Boolean, compatible: Boolean,
                             Text(stringResource(if (orbotInstalled) R.string.orbot_open else R.string.orbot_get))
                         }
                     }
-                    OutlinedTextField(value = address, onValueChange = { host = it.trim() },
-                        readOnly = kind == AppProxy.Kind.ORBOT, label = { Text("IPv4") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    OutlinedTextField(value = port, onValueChange = { port = it.trim() },
-                        label = { Text(stringResource(R.string.proxy_port)) }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    if (!compatible) Hint(stringResource(R.string.transport_picker_proxy_blocked), warning())
-                    if (!valid) Hint(stringResource(R.string.proxy_invalid), warning())
-                    else kind?.let { selected ->
-                        key(selected, address, port) {
-                            ProxyTestButton(AppProxy(selected, address, port.toInt()))
+                    if (kind != AppProxy.Kind.ORBOT) {
+                        OutlinedTextField(value = address, onValueChange = {
+                            if (kind == AppProxy.Kind.HTTP) httpHost = it.trim() else socksHost = it.trim()
+                        }, label = { Text("IPv4") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next))
+                    }
+                    OutlinedTextField(value = port, onValueChange = {
+                        when (kind) {
+                            AppProxy.Kind.ORBOT -> orbotPort = it.trim()
+                            AppProxy.Kind.HTTP -> httpPort = it.trim()
+                            else -> socksPort = it.trim()
                         }
+                    }, label = { Text(stringResource(R.string.proxy_port)) }, singleLine = true,
+                        prefix = if (kind == AppProxy.Kind.ORBOT) ({ Text("127.0.0.1:") }) else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done))
+                    if (!compatible) Hint(stringResource(R.string.transport_picker_proxy_blocked), warning())
+                    if (candidate == null) Hint(stringResource(R.string.proxy_invalid), warning())
+                    else if (compatible) key(candidate, port) {
+                        ProxyTestButton(candidate)
                     }
                     Hint(stringResource(R.string.proxy_scope), warning())
                 }
@@ -638,8 +659,8 @@ internal fun ProxyDialog(current: AppProxy?, busy: Boolean, compatible: Boolean,
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy && (kind == null || valid && compatible), onClick = {
-                save(kind?.let { AppProxy(it, address, port.toInt()) })
+            TextButton(enabled = !busy && (kind == null || candidate != null && compatible), onClick = {
+                save(candidate)
                 dismiss()
             }) { Text(stringResource(R.string.fallback_save)) }
         },

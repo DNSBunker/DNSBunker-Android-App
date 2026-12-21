@@ -17,7 +17,7 @@
     <string name="start">Activar protección</string>
     <string name="stop">Detener protección</string>
     <string name="latency_value">%1$d ms</string>
-    <string name="scope_notice">El modo estándar protege el DNS del sistema. Activa la captura del puerto 53 público en Wi-Fi para ampliar la cobertura. El DNS cifrado propio de otras apps puede eludir ambos modos.</string>
+    <string name="scope_notice">El modo estándar protege el DNS del sistema. Activa la captura del puerto 53 público en Ajustes → Protección para ampliar la cobertura. El DNS cifrado propio de otras apps puede eludir ambos modos.</string>
     <string name="wifi_exceptions">Excepciones Wi-Fi</string>
     <string name="wifi_exceptions_body">La protección sigue activa en redes Wi-Fi desconocidas. Solo se excluyen las redes que añadas expresamente.</string>
     <string name="add_exception">Excluir esta red Wi-Fi</string>
@@ -67,7 +67,8 @@
     <string name="reconnect_now">Volver a conectar ahora</string>
     <string name="connection_restored">DNSBunker vuelve a estar disponible.</string>
     <string name="watchdog_failed">Falló la comprobación. Intentando restablecer la conexión.</string>
-    <string name="off_detail">Bloquea anuncios, rastreadores y sitios peligrosos en todas tus apps, sin desviar tu tráfico de internet.</string>
+    <string name="off_detail">Activa la protección para filtrar anuncios, rastreadores y dominios dañinos mediante DNS cifrado.</string>
+    <string name="proxy_rules_paused">Las excepciones de Wi-Fi, el DNS del router y la omisión de la VPN se pausan mientras uses el proxy. Se conservan tus reglas.</string>
     <string name="wifi_unavailable">Red no identificada. Conéctate al Wi-Fi, activa la ubicación y permite que DNSBunker acceda a la ubicación precisa.</string>
     <string name="impact_title">Tu protección en cifras</string>
     <string name="impact_caption">Bloqueado para ti por DNSBunker</string>
@@ -95,11 +96,11 @@
     <string name="privacy_policy">Política de privacidad</string>
     <string name="terms">Condiciones de uso</string>
     <string name="app_privacy_title">Privacidad en esta app</string>
-    <string name="app_privacy_body">DNSBunker recibe la consulta DNS y ve tu IP pública para resolverla. La conexión está cifrada. La política oficial enlazada describe el tratamiento del servicio. La app no guarda dominios ni envía telemetría. Los ajustes son locales; los contadores y el gráfico de 2 horas solo están en memoria hasta cerrar el proceso o restablecerlos. Los nombres Wi-Fi solo se guardan para reglas explícitas. Las copias de Android están desactivadas. El DNS opcional del router requiere permiso aparte y usa UDP local sin cifrar. Si la activas, los dominios bloqueados recientemente se guardan solo en la memoria. Las apps excluidas se guardan solo en el dispositivo. Si el DNS cifrado falla, la app puede consultar dnsbunker.org mediante el DNS de la red y cargar un aviso de estado desde dnsbunker.org. Las respuestas recientes se guardan brevemente en la memoria para que las páginas carguen más rápido. Esta caché se borra al detener la protección. Tu red no puede leer las consultas cifradas para DNSBunker. Si activas el DNS del sistema como respaldo o el DNS local del router, la red podrá leer esas consultas.</string>
+    <string name="app_privacy_body">DNSBunker recibe la consulta DNS y ve tu IP pública para resolverla. La conexión está cifrada. La política oficial enlazada describe el tratamiento del servicio. La app no envía telemetría. Los ajustes se guardan en este dispositivo. Los contadores de sesión, el gráfico de dos horas y la lista opcional de dominios bloqueados permanecen en memoria hasta restablecerlos o hasta que termine el proceso. Con tu permiso, la app guarda cifrados en este dispositivo los contadores y tiempos de respuesta de las estadísticas avanzadas para conservarlos tras reiniciar. Las estadísticas guardadas no incluyen nombres de dominio. Desactivar el almacenamiento borra estos datos. Los nombres Wi-Fi solo se guardan para reglas explícitas. Las copias de Android están desactivadas. El DNS opcional del router requiere permiso aparte y usa UDP local sin cifrar. Las apps excluidas se guardan solo en el dispositivo. Si el DNS cifrado falla, la app puede consultar dnsbunker.org mediante el DNS de la red y cargar un aviso de estado desde dnsbunker.org. Las respuestas recientes se guardan brevemente en la memoria para que las páginas carguen más rápido. Esta caché se borra al detener la protección. Tu red no puede leer las consultas cifradas para DNSBunker. Si activas el DNS del sistema como respaldo o el DNS local del router, la red podrá leer esas consultas.</string>
     <string name="reset_statistics">Restablecer estadísticas</string>
-    <string name="reset_title">¿Borrar las estadísticas de la sesión?</string>
-    <string name="reset_body">Se restablecerán los contadores y el gráfico. No se guardan nombres de dominio.</string>
-    <string name="session_only">Desde el inicio · solo en este dispositivo</string>
+    <string name="reset_title">¿Borrar las estadísticas locales?</string>
+    <string name="reset_body">Se borrarán los contadores, el gráfico, la lista de bloqueos recientes y todas las estadísticas avanzadas guardadas.</string>
+    <string name="session_only">Solo en este dispositivo · Contadores principales desde el inicio</string>
     <string name="active_detail">DNSBunker cifra las consultas DNS y filtra anuncios, rastreadores y dominios dañinos.</string>
     <string name="strict_title">Interceptar consultas DNS públicas</string>
     <string name="strict_body">Redirige las consultas públicas UDP/TCP del puerto 53 a DNSBunker. El túnel IP local también procesa el tráfico TCP/UDP normal. Las redes locales siguen accesibles directamente. El DoH/DoT propio de otras apps puede eludir el filtro.</string>
@@ -205,7 +206,7 @@
     <string name="copy">Copiar</string>
     <string name="blocked_list_title">Bloqueados recientemente</string>
     <string name="blocked_list_switch">Mostrar dominios bloqueados</string>
-    <string name="blocked_list_body">Guarda los últimos dominios bloqueados solo en la memoria, para ayudarte a encontrar falsos positivos. La lista se borra al restablecer y al cerrar la app, y nunca sale de tu dispositivo.</string>
+    <string name="blocked_list_body">La lista opcional de dominios bloqueados recientemente solo se guarda en la memoria del dispositivo. Se borra al desactivarla, al restablecer las estadísticas o al finalizar el proceso de la app.</string>
     <string name="blocked_list_empty">Nada bloqueado desde que se activó la lista.</string>
     <string name="blocked_search">Buscar dominios</string>
     <string name="blocked_no_matches">No hay dominios coincidentes</string>

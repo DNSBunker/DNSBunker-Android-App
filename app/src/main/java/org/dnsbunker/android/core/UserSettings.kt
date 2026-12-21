@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 const val ANDROID_AUTO = "com.google.android.projection.gearhead"
 
+private val settingsLock = Any()
+
 internal val companionPackages = setOf(
     ANDROID_AUTO,
     "com.google.android.apps.wear.companion",
@@ -45,6 +47,17 @@ data class DnsSettings(
         else -> fallbackMode
     }
 
+    internal val proxySpec = proxy?.let { "${it.kind.name}|${it.host}|${it.port}" }
+
+    internal fun forTunnel(): DnsSettings = if (proxy == null) this else copy(
+        exemptSsids = emptySet(),
+        trustedLocalDnsSsids = emptySet(),
+        splitDnsEnabled = false,
+        allowLocalPlaintext = false,
+        allowBypass = false,
+        fallbackMode = effectiveFallbackMode
+    )
+
     val appExclusions: Set<String> get() = excludedApps + compatibilityApps.intersect(companionPackages)
     val tunnelExclusions: Set<String> get() = if (proxy?.kind == AppProxy.Kind.ORBOT) appExclusions + AppProxy.ORBOT_PACKAGE else appExclusions
 
@@ -60,7 +73,9 @@ class UserSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("dnsbunker_preferences", Context.MODE_PRIVATE)
     val value = MutableStateFlow(read())
 
-    fun current(): DnsSettings = read().also { value.value = it }
+    fun current(): DnsSettings = synchronized(settingsLock) { read().also { value.value = it } }
+
+    internal fun matchesProxy(profile: DnsSettings): Boolean = prefs.getString("proxy", null) == profile.proxySpec
 
     fun protectionWanted(): Boolean = prefs.getBoolean("protection_wanted", false)
 
@@ -121,10 +136,10 @@ class UserSettings(context: Context) {
             .filter { FallbackServer.parse(it) != null }.take(FallbackServer.LIMIT),
     )
 
-    fun update(transform: (DnsSettings) -> DnsSettings) {
-        val next = transform(value.value)
+    fun update(transform: (DnsSettings) -> DnsSettings) = synchronized(settingsLock) {
+        val next = transform(read())
         prefs.edit()
-            .putString("proxy", next.proxy?.let { "${it.kind.name}|${it.host}|${it.port}" })
+            .putString("proxy", next.proxySpec)
             .putStringSet("exempt_ssids", next.exemptSsids)
             .putStringSet("trusted_local_ssids", next.trustedLocalDnsSsids)
             .putBoolean("split_dns", next.splitDnsEnabled)

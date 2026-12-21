@@ -1,6 +1,6 @@
 <resources>
     <string name="advanced_stats_title">Estadísticas avanzadas</string>
-    <string name="advanced_stats_privacy">Compara los tiempos y las fuentes de las respuestas DNS. Solo se guardan en memoria los totales y tiempos, sin dominios. Al desactivar esta opción se borran estos datos.</string>
+    <string name="advanced_stats_privacy">Compara el número de consultas DNS y los tiempos de respuesta por fuente. Por defecto, estos datos solo se guardan en memoria. Al desactivar esta opción se borran.</string>
     <string name="advanced_stats_empty">Esperando la primera consulta DNS.</string>
     <string name="advanced_stats_totals">Respondidas %1$s · Fallidas %2$s</string>
     <string name="advanced_stats_share">Porcentaje de respuestas por fuente</string>
@@ -9,4 +9,10 @@
     <string name="advanced_stats_router">DNS de la red local</string>
     <string name="advanced_stats_counts">Respondidas %1$s · Bloqueadas %2$s</string>
     <string name="advanced_stats_times">Media %1$s · Máximo %2$s</string>
+    <string name="stats_persist_title">Conservar estadísticas tras reiniciar</string>
+    <string name="stats_persist_body">Solo se guardan los contadores y tiempos de respuesta, cifrados en este dispositivo y sin nombres de dominio. Desactiva esta opción para borrar los datos guardados.</string>
+    <string name="stats_persist_busy">Actualizando el almacenamiento cifrado…</string>
+    <string name="stats_persist_error">No se pudo actualizar el almacenamiento cifrado. Intenta borrar de nuevo los datos guardados.</string>
+    <string name="stats_persist_delete">Borrar estadísticas guardadas</string>
+    <string name="stats_persist_unsupported">El almacenamiento cifrado requiere Android 6 o posterior.</string>
 </resources>

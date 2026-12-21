@@ -26,12 +26,28 @@ import androidx.compose.ui.unit.sp
 import org.dnsbunker.android.R
 import org.dnsbunker.android.core.AdvancedStats
 import org.dnsbunker.android.core.AdvancedStatsSource
+import org.dnsbunker.android.core.PersistenceStatus
 import java.text.NumberFormat
 
 @Composable
 internal fun AdvancedStatsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit) {
     BunkerCard {
         SwitchRow(stringResource(R.string.advanced_stats_title), stringResource(R.string.advanced_stats_privacy), enabled, setEnabled)
+        val persistence by AdvancedStats.persistence.collectAsState()
+        if (persistence == PersistenceStatus.ERROR) {
+            Hint(stringResource(R.string.stats_persist_error), warning())
+            androidx.compose.material3.OutlinedButton(onClick = { AdvancedStats.setPersistent(false) }) {
+                Text(stringResource(R.string.stats_persist_delete))
+            }
+        } else if (persistence == PersistenceStatus.BUSY) {
+            Hint(stringResource(R.string.stats_persist_busy))
+            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else if (enabled && android.os.Build.VERSION.SDK_INT >= 23) {
+            SwitchRow(stringResource(R.string.stats_persist_title), stringResource(R.string.stats_persist_body),
+                persistence == PersistenceStatus.ON, AdvancedStats::setPersistent)
+        } else if (enabled) {
+            Hint(stringResource(R.string.stats_persist_unsupported))
+        }
         if (!enabled) return@BunkerCard
         val stats by AdvancedStats.snapshot.collectAsState()
         if (!stats.enabled || stats.successful == 0L && stats.failures == 0L) {

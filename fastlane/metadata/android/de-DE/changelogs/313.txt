@@ -1,0 +1,6 @@
+- Das Live-Diagramm öffnet die Statistik. Tabs merken sich die Scrollposition.
+- Erweiterte Zähler und Messwerte optional verschlüsselt auf dem Gerät speichern (ab Android 6). Keine Domains.
+- Orbot, SOCKS5 und HTTP CONNECT pausieren WLAN-Ausnahmen, Router-DNS und direkte Netzbindung. Nach dem Abschalten gelten die Regeln wieder.
+- WLAN-Berechtigungen, Ersatzservertests und interne Namen verbessert.
+
+Direktes Update ab 0.3.9. Sonst neu installieren.

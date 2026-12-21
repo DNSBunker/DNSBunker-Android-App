@@ -1,9 +1,9 @@
 package org.dnsbunker.android.core
 
 object DnsPrivacyPolicy {
-    private val suffixes = setOf("localhost", "local", "lan", "home", "internal", "home.arpa", "onion", "invalid", "test",
-        "localdomain", "fritz.box", "speedport.ip")
-    private val privateZones = suffixes - setOf("localhost", "onion", "invalid", "test") + setOf("corp", "intranet", "private")
+    private val privateZones = setOf("local", "lan", "home", "internal", "home.arpa", "localdomain",
+        "fritz.box", "speedport.ip", "corp", "intranet", "private")
+    private val suffixes = privateZones + setOf("localhost", "onion", "invalid", "test")
 
     private fun normalize(name: String) = name.trim().trim('.').lowercase(java.util.Locale.ROOT)
 

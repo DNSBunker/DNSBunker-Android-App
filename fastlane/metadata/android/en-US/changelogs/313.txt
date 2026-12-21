@@ -1,0 +1,6 @@
+- Tap the live DNS chart for statistics. Tabs remember your place.
+- Optionally save advanced counts and timings encrypted on this device (Android 6+). No domains are saved.
+- Orbot, SOCKS5 and HTTP CONNECT suspend Wi-Fi exceptions, router DNS and network bypass. Disabling the proxy restores saved rules.
+- Improved fallback tests, Wi-Fi permissions and private name handling.
+
+Update directly from 0.3.9 or later. Older versions require a reinstall.

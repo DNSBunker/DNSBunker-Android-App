@@ -18,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "de-rDE-w390dp-h844dp-mdpi")
+@Config(sdk = [33], instrumentedPackages = ["org.dnsbunker.android.ui"], qualifiers = "de-rDE-w390dp-h844dp-mdpi")
 class ProtectionRenderTest {
     @Test fun protectionScreenRendersDistinctStates() {
         val previous = AppState.snapshot.value
@@ -49,10 +49,10 @@ class ProtectionRenderTest {
                 val bitmap = Bitmap.createBitmap(390, 844, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(bitmap))
                 File(directory, "$state.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                val greenShield = (65..215).any { y ->
+                val greenIndicator = (65..215).any { y ->
                     (130..260).any { x -> bitmap.getPixel(x, y) == 0xFF36D6A0.toInt() }
                 }
-                assertEquals("Protection indicator for $state", active, greenShield)
+                assertEquals("Protection indicator for $state", active, greenIndicator)
             }
         } finally {
             controller.pause().stop().destroy()

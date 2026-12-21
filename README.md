@@ -10,6 +10,10 @@ The app uses a local VPN. It does not hide your IP address. Apps with their own 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_settings.png" width="200" alt="Settings">
 </p>
 
+[Animated preview with sample data](artwork/dns-activity.gif)
+
+The protection screen shows the current connection and the last DNS result. A short pulse follows DNS activity, including cached answers and failures. Tap the two-hour activity chart to open **Local statistics**. Tabs remember their scroll positions. Back returns to protection.
+
 ## Features
 
 - DNS over HTTPS (HTTP/2 and HTTP/3), DNS over QUIC and DNS over TLS, each with hostname SNI or certificate-verified IP identity
@@ -17,7 +21,7 @@ The app uses a local VPN. It does not hide your IP address. Apps with their own 
 - Picks the protocol per network automatically from measured speed and stability, remembers what worked on each Wi-Fi and on mobile data, and asks a second protocol in parallel when the first one stalls
 - Small in-memory DNS cache (2,048 answers) that briefly serves recently expired answers when the mobile connection stalls
 - Optional comprehensive mode: an on-device gVisor network stack also redirects apps that send DNS to public servers on port 53; there is no remote VPN exit and no TLS interception
-- Live statistics kept only in memory: answered and blocked queries, HaGeZi Pro, HaGeZi TIF and DNSBunker CTI categories, response times
+- Session statistics kept only in memory: answered and blocked queries, HaGeZi Pro, HaGeZi TIF and DNSBunker CTI categories, response times
 - Wi-Fi exceptions, app exceptions including system apps such as Android Auto, local name protection (`home.arpa`, `.local`, `fritz.box`, private reverse zones and, on trusted Wi-Fi, the router's DHCP search domain if it is a private name) and optional router DNS for trusted Wi-Fi networks
 - Pause for 5, 15 or 60 minutes from the app or the notification. Wi-Fi sign-in uses a separate, time-limited exception for the Android sign-in app.
 - Optional list of recently blocked domains (memory only) with links to Listseek for HaGeZi and GitHub for CTI. The CTI report form opens without sending the selected domain
@@ -42,7 +46,7 @@ Hotspot and USB tethering clients generally use separate network routes. Configu
 
 - **DNS protocols and server identity** lets you restrict the primary resolver to selected protocols or to IP or SNI. Automatic selection remains the default. These choices do not change separately configured fallback servers, app updates or the manual proxy test.
 - **Compatibility mode** previews installed companion apps for Android Auto, watches and casting before excluding them. You can remove individual exceptions in the app picker. Turning the mode off preserves manual exclusions. Excluded apps may use unfiltered, unencrypted DNS.
-- **Advanced statistics** is off by default. Enabling it keeps counts and response times per source in memory. Turning it off clears them. The optional blocked-domain history is separate. Filter that history by list or search for a domain.
+- **Advanced statistics** is off by default. Enabling it keeps counts and response times per source in memory. On Android 6 or later, **Keep statistics across restarts** is a second, independent opt-in. It saves the existing aggregates and subsequent changes on the device using AES-256-GCM and an Android Keystore key. Writes are grouped over five seconds, so abrupt shutdowns can lose recent changes. The encrypted file is excluded from backup. No domains, SSIDs or per-query timestamps are stored in it. Turning off persistence deletes the file and key. Turning off advanced statistics also clears the in-memory counters. The optional blocked-domain history is separate. Filter that history by list or search for a domain.
 
 
 ## Fallback DNS
@@ -63,17 +67,19 @@ Select **Test proxy** before saving to send a DNS query over HTTPS through the p
 
 The proxy carries DNSBunker’s encrypted DNS, fallback probes, service diagnostics and update requests. The proxy can see destination addresses and hostnames. DNSBunker tries both known IP addresses and the hostname resolved by the proxy for DoH and DoT. TLS certificate verification remains enabled. Only DoH and DoT are used. QUIC, local router DNS, direct DNS bootstrap and system DNS fallback are suspended while a proxy is configured. If no proxied resolver can answer, new uncached protected queries fail. Previously selected settings apply again when the proxy is disabled.
 
-The proxy does not route other apps’ traffic through Tor. Existing exceptions, pauses, Wi-Fi sign-in and links opened in a browser remain outside this setting.
+Orbot, SOCKS5 and HTTP CONNECT suspend Wi-Fi exceptions, local router DNS and requests to bypass the VPN by binding directly to a network. Turning off the proxy restores the saved rules. Check your current network before switching off the proxy because an existing Wi-Fi exception may pause protection immediately.
+
+The proxy does not route other apps’ traffic through Tor. Explicit app exclusions, manual pauses, the temporary system Wi-Fi sign-in exception and links opened in a browser remain outside this setting.
 
 ## Always-on VPN
 
-On Android 7 or later, open **Settings → Always-on VPN** in DNSBunker. Approve the VPN request if prompted. This can disconnect another VPN. In Android’s VPN settings, tap the gear next to DNSBunker and enable **Always-on VPN**. Android controls this switch. No root or Shizuku access is required.
+On Android 7 or later, open **Settings → Protection → Always-on VPN** in DNSBunker. Approve the VPN request if prompted. This can disconnect another VPN. In Android’s VPN settings, tap the gear next to DNSBunker and enable **Always-on VPN**. Android controls this switch. No root or Shizuku access is required.
 
 **Leave “Block connections without VPN” off.** This separate Android setting can interrupt internet access for the device and block excluded apps such as Android Auto and Orbot. When DNSBunker detects lockdown, it routes traffic through the local network stack and suspends Wi-Fi exceptions, pauses and direct network binding. Detection depends on Android version and device settings.
 
 On Android 9 and later, turn off **Private DNS** before using the app VPN. DNSBunker stops the VPN if it detects a configured Private DNS provider or an active automatic Private DNS connection. Switch Private DNS off and restart protection manually. The app does not change Android settings.
 
-For wireless Android Auto, use **Settings → Exclude Android Auto**. This immediately updates the app exclusion list. Allowing direct network connections alone only permits apps to choose a network.
+For wireless Android Auto, use **Settings → Apps → Exclude Android Auto**. This immediately updates the app exclusion list. Allowing direct network connections alone only permits apps to choose a network.
 
 ## Download
 
@@ -152,7 +158,7 @@ The statistics use the filter marker returned by the resolver. A query matching 
 - [Privacy policy](https://dnsbunker.org/privacy.html)
 - [Terms of service](https://dnsbunker.org/tos.html)
 
-The app stores settings, the Wi-Fi names, app package names and fallback servers you add, the last known DNSBunker server addresses, update check times, and the available release tag and notes. Statistics, the DNS cache and the optional list of blocked domains live in memory until protection stops, the app process ends or you reset them. If you choose a fallback, the system DNS or the servers you entered see your queries while DNSBunker is unreachable. When encrypted DNS fails without an app proxy, the app may ask the network's DNS for `dnsbunker.org` and fetch `https://dnsbunker.org/app-status.json` to show a status notice.
+The app stores settings, the Wi-Fi names, app package names and fallback servers you add, the last known DNSBunker server addresses, update check times, and the available release tag and notes. Session statistics, the DNS cache and the optional list of blocked domains stay in memory. Only the optional advanced statistics can persist on this device. If you choose a fallback, the system DNS or the servers you entered see your queries while DNSBunker is unreachable. When encrypted DNS fails without an app proxy, the app may ask the network's DNS for `dnsbunker.org` and fetch `https://dnsbunker.org/app-status.json` to show a status notice.
 
 ## License
 

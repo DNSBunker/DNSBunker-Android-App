@@ -14,7 +14,6 @@ import org.junit.Test
 class AppProxyTest {
     private fun withProxy(kind: AppProxy.Kind, server: (Socket) -> Unit, client: (AppProxy) -> Unit) {
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { listener ->
-            listener.soTimeout = 4000
             val task = FutureTask {
                 listener.accept().use { socket ->
                     socket.soTimeout = 3000

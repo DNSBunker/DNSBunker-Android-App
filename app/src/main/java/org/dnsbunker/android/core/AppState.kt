@@ -60,6 +60,8 @@ data class RuntimeSnapshot(
     val lastActivity: DnsActivity? = null,
     val lastActivityMillis: Long = 0,
 ) {
+    val primaryVerified: Boolean get() = status == ProtectionStatus.ACTIVE && underlayAvailable &&
+        !checkingDns && !fallbackActive && !privateDnsStrict
     val usingFallback: Boolean get() = underlayAvailable && fallbackActive && (status == ProtectionStatus.ACTIVE || status == ProtectionStatus.DEGRADED)
     val canDiagnose: Boolean get() = underlayAvailable && !checkingDns && !diagnosticsRunning && !captivePortal &&
         (status == ProtectionStatus.ACTIVE || status == ProtectionStatus.DEGRADED)

@@ -10,7 +10,7 @@ data class AdvancedStatsRow(
     val transport: String?,
     val queries: Long = 0,
     val blocked: Long = 0,
-    private val totalMillis: Long = 0,
+    internal val totalMillis: Long = 0,
     val maxMillis: Long = 0,
 ) {
     val averageMillis: Long get() = if (queries == 0L) 0 else totalMillis / queries
@@ -33,17 +33,32 @@ data class AdvancedStatsSnapshot(
 object AdvancedStats {
     private val state = MutableStateFlow(AdvancedStatsSnapshot())
     val snapshot = state.asStateFlow()
-    private val transports = setOf(
+    private val status = MutableStateFlow(PersistenceStatus.OFF)
+    internal val persistence = status.asStateFlow()
+    private var storage: StatsPersistence? = null
+    internal val transports = setOf(
         "DoH/2 · SNI", "DoH/2 · IP", "DoT · SNI", "DoT · IP",
         "DoH/3 · SNI", "DoH/3 · IP", "DoQ · SNI", "DoQ · IP",
     )
 
+    @Synchronized internal fun initialize(enabled: Boolean, mode: StorageMode, backend: StatsBackend) {
+        state.value = AdvancedStatsSnapshot(enabled)
+        storage = StatsPersistence(this, state, status, backend).also { it.start(mode) }
+    }
+
+    @Synchronized internal fun setPersistent(enabled: Boolean) {
+        storage?.setPersistent(enabled)
+    }
+
     @Synchronized fun setEnabled(enabled: Boolean) {
-        if (state.value.enabled != enabled) state.value = AdvancedStatsSnapshot(enabled)
+        if (state.value.enabled == enabled) return
+        state.value = AdvancedStatsSnapshot(enabled)
+        if (!enabled) storage?.setPersistent(false)
     }
 
     @Synchronized fun reset() {
         state.value = AdvancedStatsSnapshot(state.value.enabled)
+        storage?.reset()
     }
 
     internal fun record(source: AdvancedStatsSource, transport: String?, elapsedMillis: Long, blocked: Boolean) {
@@ -58,6 +73,7 @@ object AdvancedStats {
             val rows = current.rows.toMutableList()
             if (index < 0) rows.add(updated) else rows[index] = updated
             state.value = current.copy(successful = current.successful + 1, rows = rows)
+            storage?.changed()
         }
     }
 
@@ -65,7 +81,9 @@ object AdvancedStats {
         if (!state.value.enabled) return
         synchronized(this) {
             val current = state.value
-            if (current.enabled) state.value = current.copy(failures = current.failures + 1)
+            if (!current.enabled) return
+            state.value = current.copy(failures = current.failures + 1)
+            storage?.changed()
         }
     }
 }

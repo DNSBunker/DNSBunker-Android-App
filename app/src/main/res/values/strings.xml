@@ -17,7 +17,7 @@
     <string name="start">Enable protection</string>
     <string name="stop">Stop protection</string>
     <string name="latency_value">%1$d ms</string>
-    <string name="scope_notice">Standard mode protects system DNS. Enable public port-53 interception under Wi-Fi for broader coverage. Apps using their own encrypted DNS can bypass either mode.</string>
+    <string name="scope_notice">Standard mode protects system DNS. Enable public port-53 interception under Settings → Protection for broader coverage. Apps using their own encrypted DNS can bypass either mode.</string>
     <string name="wifi_exceptions">Wi-Fi exceptions</string>
     <string name="wifi_exceptions_body">Protection stays on for unknown Wi-Fi networks. Only networks you explicitly add are exempt.</string>
     <string name="add_exception">Exempt this Wi-Fi</string>
@@ -67,7 +67,8 @@
     <string name="reconnect_now">Reconnect now</string>
     <string name="connection_restored">DNSBunker is reachable again.</string>
     <string name="watchdog_failed">Connection check failed. Attempting recovery.</string>
-    <string name="off_detail">Blocks ads, trackers and dangerous sites in all your apps, without rerouting your internet traffic.</string>
+    <string name="off_detail">Start protection to filter ads, trackers and harmful domains through encrypted DNS.</string>
+    <string name="proxy_rules_paused">Wi-Fi exceptions, router DNS and network bypass are paused until you turn off the proxy. Saved rules are kept.</string>
     <string name="wifi_unavailable">Wi-Fi not identified. Connect to Wi-Fi, turn on Location and allow precise location for DNSBunker.</string>
     <string name="impact_title">Your protection in numbers</string>
     <string name="impact_caption">Blocked for you by DNSBunker</string>
@@ -95,11 +96,11 @@
     <string name="privacy_policy">Privacy policy</string>
     <string name="terms">Terms of service</string>
     <string name="app_privacy_title">Privacy in this app</string>
-    <string name="app_privacy_body">DNSBunker receives the DNS question and sees your public source IP to resolve it. The connection is encrypted. The linked official policy covers service-side processing. This app stores no domain names and sends no telemetry. Settings stay local; counters and the 2-hour chart stay only in memory until process exit or reset. Wi-Fi names are stored only for rules you explicitly set. Android backups are disabled. Optional router DNS is separately permitted, unencrypted local UDP. If you turn it on, recently blocked domains are kept in memory only. Excluded apps are stored on the device only. If encrypted DNS fails, the app may look up dnsbunker.org through the network’s DNS and load a status notice from dnsbunker.org. Recent answers are kept briefly in memory so pages load faster; this cache is cleared when protection stops. Your network cannot read DNS queries encrypted for DNSBunker. If you enable system DNS fallback or local router DNS, the network can read those queries.</string>
+    <string name="app_privacy_body">DNSBunker receives the DNS question and sees your public source IP to resolve it. The connection is encrypted. The linked official policy covers service-side processing. This app sends no telemetry. Settings stay on this device. Session counters, the two-hour chart and the optional list of recently blocked domains stay in memory until reset or process exit. With your consent, the app encrypts advanced counts and response times on this device so they survive restarts. Saved statistics exclude domain names. Turning off storage deletes the saved figures. Wi-Fi names are stored only for rules you explicitly set. Android backups are disabled. Optional router DNS is separately permitted, unencrypted local UDP. Excluded apps are stored on the device only. If encrypted DNS fails, the app may look up dnsbunker.org through the network’s DNS and load a status notice from dnsbunker.org. Recent answers are kept briefly in memory so pages load faster; this cache is cleared when protection stops. Your network cannot read DNS queries encrypted for DNSBunker. If you enable system DNS fallback or local router DNS, the network can read those queries.</string>
     <string name="reset_statistics">Reset statistics</string>
-    <string name="reset_title">Clear local session statistics?</string>
-    <string name="reset_body">Counters and the chart in this app will reset. No domain names are stored.</string>
-    <string name="session_only">Since app start · only on this device</string>
+    <string name="reset_title">Clear local statistics?</string>
+    <string name="reset_body">This clears the counters, chart, recent blocks and all saved advanced statistics.</string>
+    <string name="session_only">Only on this device · Main counters since app start</string>
     <string name="active_detail">DNSBunker encrypts DNS requests and filters ads, trackers and harmful domains.</string>
     <string name="strict_title">Intercept public DNS queries</string>
     <string name="strict_body">Redirects public UDP/TCP port-53 queries to DNSBunker. The local IP tunnel also handles ordinary TCP/UDP traffic for this. Local networks remain directly reachable. Other apps’ own DoH/DoT can still bypass DNS filtering.</string>
@@ -205,7 +206,7 @@
     <string name="copy">Copy</string>
     <string name="blocked_list_title">Recently blocked</string>
     <string name="blocked_list_switch">Show blocked domains</string>
-    <string name="blocked_list_body">Keeps the last blocked domains in memory only, to help you find false positives. The list is cleared on reset and when the app closes, and never leaves your device.</string>
+    <string name="blocked_list_body">The optional list of recently blocked domains stays in memory on this device. It clears when you turn it off, reset statistics or the app process ends.</string>
     <string name="blocked_list_empty">Nothing blocked since the list was turned on.</string>
     <string name="blocked_search">Search domains</string>
     <string name="blocked_no_matches">No matching domains</string>

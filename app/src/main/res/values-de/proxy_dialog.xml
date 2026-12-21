@@ -1,0 +1,5 @@
+<resources>
+    <string name="proxy_killswitch_body">Ist DNSBunker über den Proxy nicht erreichbar, schlagen geschützte DNS-Anfragen fehl.</string>
+    <string name="proxy_fallback_skipped">Bei aktivem Proxy übersprungen.</string>
+    <string name="proxy_fallback_formats">Nutze mit Proxy https://host/dns-query oder tls://host. Du kannst einen Port angeben.</string>
+</resources>

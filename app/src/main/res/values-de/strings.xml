@@ -17,7 +17,7 @@
     <string name="start">Schutz aktivieren</string>
     <string name="stop">Schutz beenden</string>
     <string name="latency_value">%1$d ms</string>
-    <string name="scope_notice">Der Standardmodus schützt System-DNS. Unter WLAN kannst du zusätzlich öffentliche Port-53-Anfragen abfangen. Eigenes verschlüsseltes DNS anderer Apps kann beide Modi umgehen.</string>
+    <string name="scope_notice">Der Standardmodus schützt System-DNS. Unter Einstellungen → Schutz kannst du zusätzlich öffentliche Port-53-Anfragen abfangen. Eigenes verschlüsseltes DNS anderer Apps kann beide Modi umgehen.</string>
     <string name="wifi_exceptions">WLAN-Ausnahmen</string>
     <string name="wifi_exceptions_body">Der Schutz bleibt in unbekannten WLANs aktiv. Nur ausdrücklich hinzugefügte Netzwerke werden ausgenommen.</string>
     <string name="add_exception">Dieses WLAN ausnehmen</string>
@@ -67,7 +67,8 @@
     <string name="reconnect_now">Jetzt neu verbinden</string>
     <string name="connection_restored">DNSBunker ist wieder erreichbar.</string>
     <string name="watchdog_failed">Verbindungsprüfung fehlgeschlagen. Wiederherstellung wird versucht.</string>
-    <string name="off_detail">Blockiert Werbung, Tracker und gefährliche Seiten in all deinen Apps, ohne deinen Internetverkehr umzuleiten.</string>
+    <string name="off_detail">Aktiviere den Schutz, um Werbung, Tracker und schädliche Domains über verschlüsseltes DNS zu filtern.</string>
+    <string name="proxy_rules_paused">WLAN-Ausnahmen, Router-DNS und direkte Netzbindung pausieren, bis du den Proxy ausschaltest. Deine Regeln bleiben gespeichert.</string>
     <string name="wifi_unavailable">WLAN nicht erkannt. Verbinde dich mit dem WLAN, aktiviere den Standort und erlaube DNSBunker den genauen Standortzugriff.</string>
     <string name="impact_title">Dein Schutz in Zahlen</string>
     <string name="impact_caption">Von DNSBunker für dich geblockt</string>
@@ -95,11 +96,11 @@
     <string name="privacy_policy">Datenschutzerklärung</string>
     <string name="terms">Nutzungsbedingungen</string>
     <string name="app_privacy_title">Datenschutz in dieser App</string>
-    <string name="app_privacy_body">Zur Auflösung erhält DNSBunker die DNS-Frage und sieht deine öffentliche Quell-IP. Die Verbindung ist verschlüsselt. Für die Verarbeitung beim Dienst gelten die verlinkten offiziellen Hinweise. Diese App speichert keine Domainnamen und sendet keine Telemetrie. Einstellungen bleiben lokal; Zähler und das 2-Stunden-Diagramm nur im Arbeitsspeicher bis zum Prozessende oder Zurücksetzen. WLAN-Namen werden nur für ausdrücklich gesetzte Regeln gespeichert. Android-Backups sind deaktiviert. Optionales Router-DNS ist separat freizugebendes lokales UDP ohne Verschlüsselung. Wenn du sie einschaltest, liegen zuletzt blockierte Domains nur im Arbeitsspeicher. Ausgenommene Apps werden nur auf dem Gerät gespeichert. Klappt verschlüsseltes DNS nicht, kann die App dnsbunker.org über das DNS des Netzwerks nachschlagen und einen Statushinweis von dnsbunker.org laden. Aktuelle Antworten liegen kurz im Arbeitsspeicher, damit Seiten schneller laden. Dieser Cache wird gelöscht, wenn der Schutz endet. Dein Netzwerk kann die für DNSBunker verschlüsselten Anfragen nicht lesen. Wenn du System-DNS als Ersatz oder lokales Router-DNS aktivierst, kann das Netzwerk diese Anfragen mitlesen.</string>
+    <string name="app_privacy_body">Zur Auflösung erhält DNSBunker die DNS-Frage und sieht deine öffentliche Quell-IP. Die Verbindung ist verschlüsselt. Für die Verarbeitung beim Dienst gelten die verlinkten offiziellen Hinweise. Die App sendet keine Telemetrie. Einstellungen bleiben auf deinem Gerät. Sitzungszähler, Zwei-Stunden-Diagramm und die optionale Liste blockierter Domains bleiben bis zum Zurücksetzen oder Prozessende im Arbeitsspeicher. Mit deiner Zustimmung speichert die App Zähler und Antwortzeiten der erweiterten Statistik verschlüsselt auf diesem Gerät über Neustarts hinweg. Gespeicherte Statistiken enthalten keine Domainnamen. Beim Ausschalten der Speicherung werden die gespeicherten Werte gelöscht. WLAN-Namen werden nur für ausdrücklich gesetzte Regeln gespeichert. Android-Backups sind deaktiviert. Optionales Router-DNS ist separat freizugebendes lokales UDP ohne Verschlüsselung. Ausgenommene Apps werden nur auf dem Gerät gespeichert. Klappt verschlüsseltes DNS nicht, kann die App dnsbunker.org über das DNS des Netzwerks nachschlagen und einen Statushinweis von dnsbunker.org laden. Aktuelle Antworten liegen kurz im Arbeitsspeicher, damit Seiten schneller laden. Dieser Cache wird gelöscht, wenn der Schutz endet. Dein Netzwerk kann die für DNSBunker verschlüsselten Anfragen nicht lesen. Wenn du System-DNS als Ersatz oder lokales Router-DNS aktivierst, kann das Netzwerk diese Anfragen mitlesen.</string>
     <string name="reset_statistics">Statistik zurücksetzen</string>
-    <string name="reset_title">Lokale Sitzungsstatistik löschen?</string>
-    <string name="reset_body">Zähler und Diagramm dieser App werden zurückgesetzt. Es werden keine Domainnamen gespeichert.</string>
-    <string name="session_only">Seit App-Start · nur auf diesem Gerät</string>
+    <string name="reset_title">Lokale Statistik löschen?</string>
+    <string name="reset_body">Zähler, Diagramm, zuletzt blockierte Domains und alle gespeicherten erweiterten Statistiken werden gelöscht.</string>
+    <string name="session_only">Nur auf diesem Gerät · Hauptzähler seit App-Start</string>
     <string name="active_detail">DNSBunker verschlüsselt DNS-Anfragen und filtert Werbung, Tracker und schädliche Domains.</string>
     <string name="strict_title">Öffentliche DNS-Anfragen abfangen</string>
     <string name="strict_body">Leitet öffentliche UDP-/TCP-Anfragen auf Port 53 zu DNSBunker um. Der lokale IP-Tunnel verarbeitet dafür auch normalen TCP-/UDP-Verkehr. Lokale Netze bleiben direkt erreichbar. Eigenes DoH/DoT anderer Apps kann weiter vorbeilaufen.</string>
@@ -205,7 +206,7 @@
     <string name="copy">Kopieren</string>
     <string name="blocked_list_title">Zuletzt blockiert</string>
     <string name="blocked_list_switch">Blockierte Domains anzeigen</string>
-    <string name="blocked_list_body">Merkt sich die zuletzt blockierten Domains nur im Arbeitsspeicher, damit du Fehlalarme findest. Die Liste wird beim Zurücksetzen und beim Beenden der App gelöscht und verlässt nie dein Gerät.</string>
+    <string name="blocked_list_body">Die optionale Liste zuletzt blockierter Domains bleibt im Arbeitsspeicher dieses Geräts. Sie wird beim Ausschalten der Liste, beim Zurücksetzen der Statistik und beim Beenden des App-Prozesses gelöscht.</string>
     <string name="blocked_list_empty">Noch nichts blockiert, seit die Liste eingeschaltet ist.</string>
     <string name="blocked_search">Domains durchsuchen</string>
     <string name="blocked_no_matches">Keine passenden Domains</string>

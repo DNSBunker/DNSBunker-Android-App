@@ -1,6 +1,6 @@
 <resources>
     <string name="advanced_stats_title">Advanced statistics</string>
-    <string name="advanced_stats_privacy">Compare DNS response times and sources. Only totals and timings stay in memory. No domains are recorded here. Turning this off clears these figures.</string>
+    <string name="advanced_stats_privacy">Compare DNS response times and counts by source. By default these figures stay in memory. Turning this off clears them.</string>
     <string name="advanced_stats_empty">Waiting for the first DNS query.</string>
     <string name="advanced_stats_totals">Answered %1$s · Failed %2$s</string>
     <string name="advanced_stats_share">Share of all answered queries by source</string>
@@ -9,4 +9,10 @@
     <string name="advanced_stats_router">Local network DNS</string>
     <string name="advanced_stats_counts">Answered %1$s · Blocked %2$s</string>
     <string name="advanced_stats_times">Average %1$s · Peak %2$s</string>
+    <string name="stats_persist_title">Keep statistics across restarts</string>
+    <string name="stats_persist_body">Save only counts and response times, encrypted on this device. Domain names are excluded. Turn this off to delete the saved figures.</string>
+    <string name="stats_persist_busy">Updating encrypted storage…</string>
+    <string name="stats_persist_error">The app could not update encrypted storage. Try deleting the saved figures again.</string>
+    <string name="stats_persist_delete">Delete saved statistics</string>
+    <string name="stats_persist_unsupported">Encrypted storage requires Android 6 or later.</string>
 </resources>

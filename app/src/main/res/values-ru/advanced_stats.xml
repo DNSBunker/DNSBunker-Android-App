@@ -1,6 +1,6 @@
 <resources>
     <string name="advanced_stats_title">Расширенная статистика</string>
-    <string name="advanced_stats_privacy">Сравнивайте время и источники ответов DNS. В оперативной памяти остаются только счётчики и время ответа, без доменных имён. При отключении эти данные удаляются.</string>
+    <string name="advanced_stats_privacy">Сравнивайте число DNS-запросов и время ответа по источникам. По умолчанию данные остаются в оперативной памяти. При отключении они удаляются.</string>
     <string name="advanced_stats_empty">Ожидание первого DNS-запроса.</string>
     <string name="advanced_stats_totals">Ответов %1$s · Ошибок %2$s</string>
     <string name="advanced_stats_share">Доля каждого источника в общем числе ответов</string>
@@ -9,4 +9,10 @@
     <string name="advanced_stats_router">DNS локальной сети</string>
     <string name="advanced_stats_counts">Ответов %1$s · Блокировок %2$s</string>
     <string name="advanced_stats_times">В среднем %1$s · Максимум %2$s</string>
+    <string name="stats_persist_title">Сохранять статистику после перезапуска</string>
+    <string name="stats_persist_body">Только счётчики и время ответа сохраняются в зашифрованном виде на этом устройстве, без доменных имён. Отключите эту опцию, чтобы удалить сохранённые данные.</string>
+    <string name="stats_persist_busy">Обновление зашифрованного хранилища…</string>
+    <string name="stats_persist_error">Не удалось обновить зашифрованное хранилище. Повторите удаление сохранённых данных.</string>
+    <string name="stats_persist_delete">Удалить сохранённую статистику</string>
+    <string name="stats_persist_unsupported">Для зашифрованного хранения требуется Android 6 или новее.</string>
 </resources>

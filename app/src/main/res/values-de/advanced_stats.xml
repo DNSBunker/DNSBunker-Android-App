@@ -1,6 +1,6 @@
 <resources>
     <string name="advanced_stats_title">Erweiterte Statistik</string>
-    <string name="advanced_stats_privacy">Vergleiche Antwortzeiten und DNS-Quellen. Nur Summen und Zeiten bleiben im Arbeitsspeicher. Hier werden keine Domains erfasst. Beim Ausschalten werden diese Daten gelöscht.</string>
+    <string name="advanced_stats_privacy">Vergleiche Anzahl und Antwortzeiten der DNS-Anfragen je Quelle. Die Werte bleiben standardmäßig im Arbeitsspeicher. Beim Ausschalten werden sie gelöscht.</string>
     <string name="advanced_stats_empty">Warte auf die erste DNS-Anfrage.</string>
     <string name="advanced_stats_totals">Beantwortet %1$s · Fehlgeschlagen %2$s</string>
     <string name="advanced_stats_share">Anteil an allen beantworteten Anfragen je Quelle</string>
@@ -9,4 +9,10 @@
     <string name="advanced_stats_router">DNS im lokalen Netz</string>
     <string name="advanced_stats_counts">Beantwortet %1$s · Blockiert %2$s</string>
     <string name="advanced_stats_times">Durchschnitt %1$s · Maximum %2$s</string>
+    <string name="stats_persist_title">Statistik nach Neustarts behalten</string>
+    <string name="stats_persist_body">Die App speichert Zähler und Antwortzeiten verschlüsselt nur auf diesem Gerät, ohne Domainnamen. Beim Ausschalten werden die gespeicherten Werte gelöscht.</string>
+    <string name="stats_persist_busy">Verschlüsselter Speicher wird aktualisiert…</string>
+    <string name="stats_persist_error">Der verschlüsselte Speicher konnte nicht aktualisiert werden. Versuche erneut, die gespeicherten Werte zu löschen.</string>
+    <string name="stats_persist_delete">Gespeicherte Statistik löschen</string>
+    <string name="stats_persist_unsupported">Die verschlüsselte Speicherung erfordert Android 6 oder neuer.</string>
 </resources>

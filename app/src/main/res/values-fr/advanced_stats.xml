@@ -1,6 +1,6 @@
 <resources>
     <string name="advanced_stats_title">Statistiques avancées</string>
-    <string name="advanced_stats_privacy">Comparez les délais et les sources des réponses DNS. Seuls les compteurs et les durées restent en mémoire, sans noms de domaine. Désactiver cette option efface ces données.</string>
+    <string name="advanced_stats_privacy">Comparez le nombre de requêtes DNS et les temps de réponse par source. Par défaut, ces données restent en mémoire. Désactiver cette option les efface.</string>
     <string name="advanced_stats_empty">En attente de la première requête DNS.</string>
     <string name="advanced_stats_totals">Réponses %1$s · Échecs %2$s</string>
     <string name="advanced_stats_share">Part de chaque source dans les réponses</string>
@@ -9,4 +9,10 @@
     <string name="advanced_stats_router">DNS du réseau local</string>
     <string name="advanced_stats_counts">Réponses %1$s · Blocages %2$s</string>
     <string name="advanced_stats_times">Moyenne %1$s · Maximum %2$s</string>
+    <string name="stats_persist_title">Conserver les statistiques après redémarrage</string>
+    <string name="stats_persist_body">Seuls les compteurs et les temps de réponse sont enregistrés sous forme chiffrée sur cet appareil, sans noms de domaine. Désactivez cette option pour effacer les valeurs enregistrées.</string>
+    <string name="stats_persist_busy">Mise à jour du stockage chiffré…</string>
+    <string name="stats_persist_error">Impossible de mettre à jour le stockage chiffré. Réessayez de supprimer les valeurs enregistrées.</string>
+    <string name="stats_persist_delete">Supprimer les statistiques enregistrées</string>
+    <string name="stats_persist_unsupported">Le stockage chiffré nécessite Android 6 ou une version ultérieure.</string>
 </resources>

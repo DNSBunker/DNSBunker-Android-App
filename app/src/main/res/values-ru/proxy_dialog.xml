@@ -1,0 +1,5 @@
+<resources>
+    <string name="proxy_killswitch_body">Если DNSBunker недоступен через прокси, защищённые DNS-запросы завершатся ошибкой.</string>
+    <string name="proxy_fallback_skipped">Пропускается при включённом прокси.</string>
+    <string name="proxy_fallback_formats">Для прокси укажите https://host/dns-query или tls://host. Можно добавить порт.</string>
+</resources>

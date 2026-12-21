@@ -107,8 +107,10 @@ class MainActivity : ComponentActivity() {
             reconnect = { sendVpn(DnsVpnService.ACTION_RECONNECT) },
             setPadding = { enabled -> change { it.copy(ednsPaddingEnabled = enabled) } },
             setWatchdog = { enabled -> change { it.copy(watchdogEnabled = enabled) } },
-            setSplitDns = { enabled -> change { it.copy(splitDnsEnabled = enabled) } },
-            setRouterDns = { enabled -> change { it.copy(allowLocalPlaintext = enabled) } },
+            setSplitDns = { enabled -> change { if (it.proxy == null) it.copy(splitDnsEnabled = enabled) else it } },
+            setRouterDns = { enabled -> change {
+                if (it.proxy == null && it.splitDnsEnabled) it.copy(allowLocalPlaintext = enabled) else it
+            } },
             setInterception = { enabled -> change { it.copy(interceptPublicDns = enabled) } },
             addExemptWifi = { addCurrentWifi("exempt") },
             removeExemptWifi = { name -> change { it.copy(exemptSsids = it.exemptSsids - name) } },
@@ -132,7 +134,11 @@ class MainActivity : ComponentActivity() {
                     launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), Intent(Settings.ACTION_SETTINGS))
                 }
             },
-            allowBackgroundLocation = {
+            allowBackgroundLocation = background@{
+                val profile = settings.current()
+                val exempt = profile.exemptSsids.isNotEmpty() && !AppState.snapshot.value.lockdown
+                val trusted = profile.splitDnsEnabled && profile.allowLocalPlaintext && profile.trustedLocalDnsSsids.isNotEmpty()
+                if (profile.proxy != null || (!exempt && !trusted)) return@background
                 if (Build.VERSION.SDK_INT >= 30) {
                     launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
                         Intent(Settings.ACTION_APPLICATION_SETTINGS))
@@ -151,7 +157,13 @@ class MainActivity : ComponentActivity() {
             resume = { sendVpn(DnsVpnService.ACTION_RESUME) },
             setExcludedApps = { apps -> change { it.withExclusions(apps) } },
             setCompatibilityApps = { apps -> change { it.copy(compatibilityApps = apps) } },
-            setTransportSelection = { selection -> change { it.copy(transportSelection = selection) } },
+            setTransportSelection = { selection ->
+                if (selection.compatible(settings.proxy() != null, org.dnsbunker.android.core.NativeQuic.available)) {
+                    change { it.copy(transportSelection = selection) }
+                } else {
+                    Toast.makeText(this, R.string.transport_picker_required, Toast.LENGTH_LONG).show()
+                }
+            },
             setAdvancedStats = { enabled ->
                 org.dnsbunker.android.core.AdvancedStats.setEnabled(enabled)
                 settings.update { it.copy(advancedStats = enabled) }
@@ -160,18 +172,28 @@ class MainActivity : ComponentActivity() {
             setCaptiveAuto = { enabled -> change { it.copy(captiveAuto = enabled) } },
             setAndroidAuto = { enabled -> change { it.withAndroidAuto(enabled) } },
             setProxy = { proxy ->
-                change { it.copy(proxy = proxy) }
+                if (AppState.snapshot.value.updateState.busy) {
+                    Toast.makeText(this, R.string.proxy_busy, Toast.LENGTH_LONG).show()
+                } else if (proxy != null && !settings.current().transportSelection.compatible(true)) {
+                    Toast.makeText(this, R.string.transport_picker_proxy_blocked, Toast.LENGTH_LONG).show()
+                } else {
+                    pendingNetwork = null
+                    cancelWifiLookup()
+                    change { it.copy(proxy = proxy) }
+                }
             },
             openOrbot = {
                 val intent = packageManager.getLaunchIntentForPackage(AppProxy.ORBOT_PACKAGE)
                 if (intent != null) launch(intent)
                 else launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://orbot.app/")))
             },
-            setAllowBypass = { enabled -> change { it.copy(allowBypass = enabled) } },
+            setAllowBypass = { enabled -> change {
+                if (it.proxy == null && !AppState.snapshot.value.lockdown) it.copy(allowBypass = enabled) else it
+            } },
             setFallback = { mode, servers -> change { it.copy(fallbackMode = mode, fallbackServers = servers) } },
             testFallback = { servers ->
-                val status = AppState.snapshot.value.status
-                if (status != ProtectionStatus.OFF && status != ProtectionStatus.ERROR)
+                val status = AppState.snapshot.value
+                if (status.canDiagnose && !status.fallbackTesting)
                     ContextCompat.startForegroundService(this, Intent(this, DnsVpnService::class.java)
                         .setAction(DnsVpnService.ACTION_TEST_FALLBACK).putExtra(DnsVpnService.EXTRA_SERVERS, servers.toTypedArray()))
             },
@@ -191,6 +213,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Updater.foreground = true
+        if (settings.current().proxy != null) {
+            pendingNetwork = null
+            cancelWifiLookup()
+        }
         refreshAndroidState()
         if (AppState.snapshot.value.updateState == UpdateState.NEEDS_PERMISSION && Updater.canInstall(this)) {
             AppState.update { if (it.updateState == UpdateState.NEEDS_PERMISSION) it.copy(updateState = UpdateState.AVAILABLE) else it }
@@ -351,24 +377,41 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun currentWifiNetwork(): Network? {
         val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-        return manager.allNetworks.singleOrNull {
-            val caps = manager.getNetworkCapabilities(it) ?: return@singleOrNull false
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        return runCatching {
+            val network = manager.allNetworks.singleOrNull {
+                val caps = manager.getNetworkCapabilities(it) ?: return@singleOrNull false
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            } ?: return@runCatching null
+            val caps = manager.getNetworkCapabilities(network) ?: return@runCatching null
+            network.takeIf {
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    (Build.VERSION.SDK_INT < 23 || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL))
+            }
+        }.getOrNull()
+    }
+
+    private fun canAddWifi(action: String): Boolean {
+        val profile = settings.current()
+        if (profile.proxy != null) return false
+        return when (action) {
+            "trusted" -> profile.splitDnsEnabled && profile.allowLocalPlaintext
+            "exempt" -> !AppState.snapshot.value.lockdown
+            else -> false
         }
     }
 
     private fun continueWifiAction(allowed: Boolean) {
-        val original = pendingNetwork
+        val original = pendingNetwork ?: return
         pendingNetwork = null
-        if (allowed && original != null && original == currentWifiNetwork()) addCurrentWifi(pendingWifiAction)
+        if (allowed) addCurrentWifi(pendingWifiAction, original)
         else saveWifi(pendingWifiAction, null)
     }
 
-    private fun addCurrentWifi(action: String) {
+    private fun addCurrentWifi(action: String, expected: Network? = null) {
         cancelWifiLookup()
+        if (!canAddWifi(action)) return
         val original = currentWifiNetwork() ?: return saveWifi(action, null)
+        if (expected != null && original != expected) return saveWifi(action, null)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             pendingWifiAction = action
             pendingNetwork = original
@@ -390,13 +433,10 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        val name = readWifiName()
-        if (name != null) {
-            saveWifi(action, name.takeIf { original == currentWifiNetwork() })
-            return
-        }
         if (Build.VERSION.SDK_INT < 31) {
-            wifiHandler.postDelayed({ saveWifi(action, readWifiName()?.takeIf { original == currentWifiNetwork() }) }, 1000)
+            val name = readWifiName()
+            if (name != null) saveWifi(action, name.takeIf { original == currentWifiNetwork() })
+            else wifiHandler.postDelayed({ saveWifi(action, readWifiName()?.takeIf { original == currentWifiNetwork() }) }, 1000)
             return
         }
         val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -417,6 +457,7 @@ class MainActivity : ComponentActivity() {
         try {
             manager.registerNetworkCallback(request, callback, wifiHandler)
             wifiHandler.postDelayed({
+                if (wifiLookup !== callback) return@postDelayed
                 cancelWifiLookup()
                 saveWifi(action, readWifiName()?.takeIf { original == currentWifiNetwork() })
             }, 2000)
@@ -441,6 +482,7 @@ class MainActivity : ComponentActivity() {
     }.getOrNull()
 
     private fun saveWifi(action: String, name: String?) {
+        if (!canAddWifi(action)) return
         if (name == null) {
             Toast.makeText(this, R.string.wifi_unavailable, Toast.LENGTH_LONG).show()
             return
