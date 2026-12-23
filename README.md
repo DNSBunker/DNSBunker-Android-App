@@ -135,6 +135,8 @@ Through 0.3.8, the SHA-256 fingerprint of the APK certificate was `f13a62cbbaded
 
 Does DNSBunker help you? Give the project a star and tell someone who is fed up with ads and trackers. You can [report bugs and ideas here](https://github.com/DNSBunker/DNSBunker-Android-App/issues). Please send security issues to <security@dnsbunker.org>.
 
+If you would like to share the server costs, you can [support DNSBunker on Liberapay](https://liberapay.com/xRuffKez). The service and the app stay free for everyone, with or without a contribution.
+
 ## License
 
 DNSBunker for Android is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE), either version 3 or (at your option) any later version. Bundled third-party components and their licenses are listed in [licenses/NOTICE.md](licenses/NOTICE.md). The block lists come from [HaGeZi](https://github.com/hagezi/dns-blocklists). Thank you!

@@ -135,6 +135,8 @@ sha256sum -c SHA256SUMS
 
 DNSBunker вам помогает? Поставьте проекту звезду и расскажите о нём тем, кому надоели реклама и трекеры. [Об ошибках и идеях можно написать здесь.](https://github.com/DNSBunker/DNSBunker-Android-App/issues) Об уязвимостях сообщайте на <security@dnsbunker.org>.
 
+Если вы хотите помочь с оплатой сервера, можно [поддержать DNSBunker через Liberapay](https://liberapay.com/xRuffKez). Сервис и приложение остаются бесплатными для всех, даже без взноса.
+
 ## Лицензия
 
 DNSBunker для Android — свободное программное обеспечение под лицензией [GNU General Public License](LICENSE) версии 3 или, по вашему выбору, любой более поздней. Включённые сторонние компоненты и их лицензии перечислены в [licenses/NOTICE.md](licenses/NOTICE.md). Списки блокировки предоставляет [HaGeZi](https://github.com/hagezi/dns-blocklists). Спасибо!

@@ -135,6 +135,8 @@ Jusqu’à la version 0.3.8, l’empreinte SHA-256 du certificat de l’APK éta
 
 DNSBunker vous est utile ? Donnez une étoile au projet et parlez-en à celles et ceux qui en ont assez des publicités et des traqueurs. Vous pouvez [signaler un bug ou proposer une idée ici](https://github.com/DNSBunker/DNSBunker-Android-App/issues). Pour une faille de sécurité, écrivez à <security@dnsbunker.org>.
 
+Si vous souhaitez participer aux frais de serveur, vous pouvez [soutenir DNSBunker sur Liberapay](https://liberapay.com/xRuffKez). Le service et l’application restent gratuits pour tout le monde, avec ou sans contribution.
+
 ## Licence
 
 DNSBunker pour Android est un logiciel libre sous [GNU General Public License](LICENSE), version 3 ou, à votre choix, toute version ultérieure. Les composants tiers inclus et leurs licences sont listés dans [licenses/NOTICE.md](licenses/NOTICE.md). Les listes de blocage viennent de [HaGeZi](https://github.com/hagezi/dns-blocklists). Un grand merci !
