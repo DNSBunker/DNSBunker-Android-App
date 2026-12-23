@@ -91,19 +91,21 @@ object AppState {
         val now=System.nanoTime()/300_000_000_000L
         val shift=(now-bucket).coerceIn(0,24).toInt();bucket=now
         val hit = if (isBlocked) 1L else 0L
-        val warm = !cached && !timing.cold
+        val other = isBlocked && category != DnsWire.BlockCategory.PRO && category != DnsWire.BlockCategory.TIF
+        val measured = !cached && source != AdvancedStatsSource.RULES
+        val warm = measured && !timing.cold
         update { old ->
             old.copy(lastActivity=result, lastActivityMillis=completedAt, queries=old.queries+1, blocked=old.blocked+hit,
                 blockedPro=old.blockedPro+if(category==DnsWire.BlockCategory.PRO)1 else 0,
                 blockedTif=old.blockedTif+if(category==DnsWire.BlockCategory.TIF)1 else 0,
-                blockedOther=old.blockedOther+if(category==DnsWire.BlockCategory.OTHER)1 else 0,
+                blockedOther=old.blockedOther+if(other)1 else 0,
                 cacheHits=old.cacheHits+if(cached)1 else 0,
-                lastLatencyMillis=if(cached)old.lastLatencyMillis else elapsedMs,
-                latencyTotalMillis=old.latencyTotalMillis+if(cached)0 else elapsedMs,
+                lastLatencyMillis=if(measured)elapsedMs else old.lastLatencyMillis,
+                latencyTotalMillis=old.latencyTotalMillis+if(measured)elapsedMs else 0,
                 warmSamples=old.warmSamples+if(warm)1 else 0,
                 warmTotalMillis=old.warmTotalMillis+if(warm)timing.elapsedMillis else 0,
                 lastWarmMillis=if(warm)timing.elapsedMillis else old.lastWarmMillis,
-                lastSetupMillis=if(!cached&&timing.cold)timing.setupMillis else old.lastSetupMillis,
+                lastSetupMillis=if(measured&&timing.cold)timing.setupMillis else old.lastSetupMillis,
                 recentActivity=shifted(old.recentActivity,shift,1),recentBlocked=shifted(old.recentBlocked,shift,hit))
         }
     }

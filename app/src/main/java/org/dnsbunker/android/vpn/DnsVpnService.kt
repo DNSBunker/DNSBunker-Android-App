@@ -34,7 +34,11 @@ import org.dnsbunker.android.core.UpdateState
 import org.dnsbunker.android.core.Updater
 import androidx.core.content.ContextCompat
 import org.dnsbunker.android.MainActivity
+import org.dnsbunker.android.core.AdvancedStatsSource
+import org.dnsbunker.android.core.AppBlocks
 import org.dnsbunker.android.core.AppState
+import org.dnsbunker.android.core.BlocklistOptions
+import org.dnsbunker.android.core.Blocklists
 import org.dnsbunker.android.core.DnsClient
 import org.dnsbunker.android.core.DnsWire
 import org.dnsbunker.android.core.ProtectionStatus
@@ -67,12 +71,14 @@ import org.dnsbunker.android.core.UnderlayCandidate
 import org.dnsbunker.android.core.TunHealthProbe
 import org.dnsbunker.android.core.HealthWatch
 import org.dnsbunker.android.core.ResolverGate
+import org.dnsbunker.android.core.RuntimeSnapshot
 import org.dnsbunker.android.core.NativeFullTunnel
 import org.dnsbunker.android.core.NativeQuic
-import org.dnsbunker.android.core.RoutePlan
 import org.dnsbunker.android.core.BlockedLog
 import org.dnsbunker.android.core.DnsEndpoint
 import org.dnsbunker.android.core.DnsSettings
+import org.dnsbunker.android.core.DomainRules
+import org.dnsbunker.android.core.Flow
 import org.dnsbunker.android.core.DnsPrivacyPolicy
 import org.dnsbunker.android.core.AppProxy
 import org.dnsbunker.android.core.ServerCheck
@@ -89,6 +95,7 @@ class DnsVpnService : VpnService() {
         const val ACTION_RESUME = "org.dnsbunker.android.RESUME"
         const val ACTION_TEST_FALLBACK = "org.dnsbunker.android.TEST_FALLBACK"
         const val EXTRA_SERVERS = "org.dnsbunker.android.SERVERS"
+        const val EXTRA_EXCEPTION = "org.dnsbunker.android.EXCEPTION"
         const val EXTRA_MINUTES = "org.dnsbunker.android.MINUTES"
         private const val CHANNEL_ID = "dnsbunker_vpn"
         private const val NOTIFICATION_ID = 1001
@@ -111,12 +118,10 @@ class DnsVpnService : VpnService() {
     private val scope = CoroutineScope(job + Dispatchers.IO)
     private val reconcileMutex = Mutex()
     private val outputLock=Any()
+    private val tunnelLock = Any()
+    private val statusLock = Any()
     @Volatile private var fullStack:NativeFullTunnel.Session?=null
-    @Volatile private var tunnelIntercepts=false
-    private var tunnelUnderlay:Network?=null
-    private var tunnelLockdown = false
-    private var tunnelExcluded:Set<String> = emptySet()
-    private var tunnelBypass = false
+    @Volatile private var plan = TunnelPlan()
     private var pauseJob: Job? = null
     private var pauseMark = 0L
     private var pauseEnd = 0L
@@ -140,6 +145,8 @@ class DnsVpnService : VpnService() {
     private val settings by lazy { UserSettings(this) }
     private val virtualDns4 by lazy { InetAddress.getByName(DNS_V4).address }
     private val virtualDns6 by lazy { InetAddress.getByName(DNS_V6).address }
+    private val owners by lazy { QueryOwners(this) }
+    private val waiting = WaitingQueries()
     @Volatile private var tunnel: ParcelFileDescriptor? = null
     private val sessionStreams=ConcurrentHashMap<ParcelFileDescriptor,Pair<FileInputStream,FileOutputStream>>()
     private var readJob: Job? = null
@@ -156,6 +163,7 @@ class DnsVpnService : VpnService() {
     private var resolverLocal = false
     private var resolverSuffixes: List<String> = emptyList()
     private val knownDomains = ConcurrentHashMap<Network, String>()
+    @Volatile private var activeRules = DomainRules()
     private var vpnNetwork: Network? = null
     @Volatile private var networkChangedJob: Job? = null
     private var fastChangePending = false
@@ -185,8 +193,11 @@ class DnsVpnService : VpnService() {
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val pkg = intent.data?.schemeSpecificPart ?: return
-            if (stopping || pkg !in settings.current().tunnelExclusions) return
-            scope.launch { reconcile(rebuildTunnel = true) }
+            owners.forget()
+            if (stopping) return
+            val profile = settings.current()
+            if (pkg in profile.tunnelExclusions) scope.launch { reconcile(rebuildTunnel = true) }
+            else if (pkg in profile.appBlocks.all) scope.launch { reconcile() }
         }
     }
 
@@ -211,7 +222,7 @@ class DnsVpnService : VpnService() {
         capabilities.remove(network)
         portalSince.remove(network)
         val active = network == activeNetwork
-        if (active && !tunnelIntercepts) resolverGate.expect()
+        if (active && !plan.full) resolverGate.expect()
         invalidateResolver(network)
         scheduleNetworkChange(fast = active || network == portalNetwork)
     }
@@ -224,7 +235,7 @@ class DnsVpnService : VpnService() {
         if (old == null || meaningfulChange(old, caps) ||
             old.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != wifi || callbackSsid(old) != name) {
             scheduleNetworkChange(fast = portalChanged)
-        } else if (wifi && name == null && network == activeNetwork) {
+        } else if (wifi && name == null && locationForeground && network == activeNetwork) {
             if (wifiCheckJob?.isActive == true) return
             wifiCheckJob = scope.launch {
                 delay(250)
@@ -304,6 +315,14 @@ class DnsVpnService : VpnService() {
         } catch (_: SecurityException) { }
     }
 
+    private suspend fun updateBlocklists() {
+        fun network() = activeNetwork?.let { capabilities[it] ?: networkManager.getNetworkCapabilities(it) }
+        if (captive(network() ?: return)) return
+        Blocklists.update(this, settings.current().blocklists) {
+            network()?.let { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) && !it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) } == true
+        }
+    }
+
     private fun clearWarning() = NotificationManagerCompat.from(this).cancel(WARNING_ID)
 
     private fun hasLocationAccess(): Boolean =
@@ -370,7 +389,13 @@ class DnsVpnService : VpnService() {
         createChannel()
         enterForeground(getString(R.string.preparing), refresh = false)
         networkCallback = newNetworkCallback()
-        scope.launch { while (isActive) { delay(15 * 60_000L); checkForUpdate() } }
+        scope.launch {
+            while (isActive) {
+                delay(15 * 60_000L)
+                checkForUpdate()
+                updateBlocklists()
+            }
+        }
         try {
             networkManager.registerNetworkCallback(underlayRequest, networkCallback)
             networkManager.registerNetworkCallback(NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
@@ -413,15 +438,17 @@ class DnsVpnService : VpnService() {
                 PauseAlarm.cancelPortal(this)
                 allowSleep()
                 clearWarning()
-                notificationText = null
                 networkEpoch.incrementAndGet()
                 networkChangedJob?.cancel()
                 watchdogJob?.cancel()
                 healthJob?.cancel()
                 resolver = null
                 closeTunnel()
-                AppState.update { it.copy(status = ProtectionStatus.OFF, transport = "—", currentWifi = null, networkDomains = emptyList(), fallbackActive = false, fallbackServer = null, detail = getString(R.string.off_detail)) }
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                reportOff()
+                synchronized(noticeLock) {
+                    notificationText = null
+                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                }
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -442,10 +469,11 @@ class DnsVpnService : VpnService() {
             }
             ACTION_TEST_FALLBACK -> {
                 val specs = intent.getStringArrayExtra(EXTRA_SERVERS).orEmpty().take(org.dnsbunker.android.core.FallbackServer.LIMIT)
+                val exception = intent.getBooleanExtra(EXTRA_EXCEPTION, false)
                 if (fallbackTestJob?.isActive != true) {
                     fallbackTestJob = scope.launch {
                         try {
-                            testFallback(specs)
+                            testFallback(specs, exception)
                         } finally {
                             AppState.update { it.copy(fallbackTesting = false) }
                         }
@@ -461,6 +489,9 @@ class DnsVpnService : VpnService() {
         return START_STICKY
     }
 
+    private val resting: Boolean
+        get() = AppState.snapshot.value.status.let { it == ProtectionStatus.PAUSED || it == ProtectionStatus.WIFI_EXEMPT }
+
     @Synchronized
     private fun scheduleNetworkChange(fast: Boolean = false) {
         if (stopping) return
@@ -470,10 +501,11 @@ class DnsVpnService : VpnService() {
         diagnosisJob?.cancel()
         if (fastChangePending && networkChangedJob?.isActive == true) return
         networkChangedJob?.cancel()
-        fastChangePending = fast
+        val soon = fast || resting
+        fastChangePending = soon
         networkChangedJob = scope.launch {
-            delay(if (fast) 250 else 1800)
-            if (fast) withTimeoutOrNull(1_550) { while (availableUnderlay() == null) delay(100) }
+            delay(if (soon) 250 else 1800)
+            if (soon) withTimeoutOrNull(1_550) { while (availableUnderlay() == null) delay(100) }
             synchronized(this@DnsVpnService) {
                 if (networkChangedJob !== coroutineContext[Job]) return@launch
                 fastChangePending = false
@@ -577,6 +609,10 @@ class DnsVpnService : VpnService() {
         val captiveWifi = captive(caps) && caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         val configured = settings.current().forTunnel()
         val profile = if (captiveWifi) PortalPolicy.restrict(configured) else configured
+        if (activeRules != profile.domainRules) {
+            activeRules = profile.domainRules
+            org.dnsbunker.android.core.DnsCache.clear()
+        }
         if (PrivateDns.active(this, underlay)) {
             stopping = true
             settings.setProtectionWanted(false)
@@ -585,12 +621,14 @@ class DnsVpnService : VpnService() {
             PauseAlarm.cancelPortal(this)
             resolver = null
             closeTunnel()
-            AppState.update { it.copy(status = ProtectionStatus.OFF, privateDnsStrict = true, lockdown = lockdownEnabled) }
+            synchronized(statusLock) { AppState.update { it.copy(status = ProtectionStatus.OFF, privateDnsStrict = true, lockdown = lockdownEnabled) } }
             warnRevoked(R.string.private_dns_title, R.string.private_dns_body)
             stopSelf()
             return@withLock
         }
         val locked = lockdownEnabled
+        val mobileData = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+        val accounts = if (QueryOwners.supported) owners.accounts(profile.activeAppBlocks.all) else emptyMap()
         if (resolverProfile?.proxy != profile.proxy || resolverProfile?.transportSelection != profile.transportSelection) {
             resolverGate.expect()
             resolver = null
@@ -603,7 +641,7 @@ class DnsVpnService : VpnService() {
         offline = underlay == null
         val clearTests = captiveWifi || resolverNetwork != underlay || resolverProfile?.proxy != profile.proxy
         val currentSsid = if (profile.proxy == null) ssid(underlay) else null
-        AppState.update { it.copy(underlayAvailable=underlay!=null,currentWifi=currentSsid,lockdown=locked,privateDnsStrict=false,privateDnsHost=null,
+        report { it.copy(underlayAvailable=underlay!=null,currentWifi=currentSsid,lockdown=locked,privateDnsStrict=false,privateDnsHost=null,
             captivePortal=captiveWifi,
             fallbackTests = if (clearTests) emptyMap() else it.fallbackTests,
             underlayValidated=caps?.let { validated(it) }==true) }
@@ -622,9 +660,9 @@ class DnsVpnService : VpnService() {
             diagnosisJob?.cancel()
             allowSleep()
             resolver = null
-            closeTunnel()
+            holdBlockedApps(TunnelPlan.resting(profile, accounts, underlay, mobileData), underlay)
             val time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(pausedUntil))
-            AppState.update { it.copy(status = ProtectionStatus.PAUSED, transport = "—", pausedUntil = pausedUntil, networkDomains = emptyList(),
+            report { it.copy(status = ProtectionStatus.PAUSED, transport = "—", pausedUntil = pausedUntil, networkDomains = emptyList(),
                 serverStatus = ServerStatus.UNKNOWN, serverMessage = null, detail = getString(R.string.paused_detail, time)) }
             refreshNotification(getString(R.string.paused_notification, time))
             PauseAlarm.schedule(this, pauseMillis)
@@ -640,9 +678,10 @@ class DnsVpnService : VpnService() {
             return@withLock
         }
         pauseJob?.cancel()
-        if (AppState.snapshot.value.pausedUntil != null) AppState.update { it.copy(pausedUntil = null) }
+        if (AppState.snapshot.value.pausedUntil != null) report { it.copy(pausedUntil = null) }
         val login = if (underlay != null && PortalPolicy.permit(caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
-                captive(caps), locked, profile.captiveAuto, portalExpired(underlay))) PortalPolicy.loginPackage(packageManager) else null
+                captive(caps), locked, profile.captiveAuto, portalExpired(underlay)))
+            PortalPolicy.loginPackage(packageManager)?.takeUnless { it in accounts && it in profile.activeAppBlocks.on(mobileData) } else null
         val portal = underlay?.takeIf { login != null }
         if (captiveWifi) {
             diagnosisJob?.cancel()
@@ -665,74 +704,33 @@ class DnsVpnService : VpnService() {
         if (exempt) {
             allowSleep()
             resolver = null
-            closeTunnel()
-            AppState.update { it.copy(status = ProtectionStatus.WIFI_EXEMPT, transport = "—", networkDomains = emptyList(), detail = getString(R.string.wifi_exempt_detail, currentSsid)) }
+            holdBlockedApps(TunnelPlan.resting(profile, accounts, underlay, mobileData), underlay)
+            report { it.copy(status = ProtectionStatus.WIFI_EXEMPT, transport = "—", networkDomains = emptyList(), detail = getString(R.string.wifi_exempt_detail, currentSsid)) }
             refreshNotification(getString(R.string.status_exempt))
             return@withLock
         }
-        val exclusions = if (login == null) profile.tunnelExclusions else profile.tunnelExclusions + login
-        val bypass = profile.allowBypass && !locked
-        val intercept=profile.interceptPublicDns || locked
-        if(intercept&&!NativeQuic.available) {
+        val next = TunnelPlan.protecting(profile, accounts, locked, underlay, mobileData, login)
+        if (next.full && !NativeQuic.available) {
             resolver = null
             healthJob?.cancel()
             watchdogJob?.cancel()
             diagnosticsJob?.cancel()
             val message = getString(R.string.strict_unavailable)
-            AppState.update { it.copy(status = ProtectionStatus.ERROR, detail = message, transport = "—", fallbackActive = false, fallbackServer = null) }
+            report { it.copy(status = ProtectionStatus.ERROR, detail = message, transport = "—", fallbackActive = false, fallbackServer = null) }
             refreshNotification(message)
             return@withLock
         }
         var rebuilt = false
-        if (rebuildTunnel || tunnel == null || tunnelNeedsRecovery || tunnelIntercepts!=intercept || (intercept&&tunnelUnderlay!=underlay) || tunnelExcluded!=exclusions || tunnelBypass!=bypass || tunnelLockdown!=locked) {
-            AppState.update { it.copy(status = ProtectionStatus.STARTING, detail = getString(R.string.tunnel_starting)) }
+        if (rebuildTunnel || tunnel == null || tunnelNeedsRecovery || plan != next) {
+            report { it.copy(status = ProtectionStatus.STARTING, detail = getString(R.string.tunnel_starting)) }
             try {
-                val dns4 = InetAddress.getByName(DNS_V4)
-                val dns6 = InetAddress.getByName(DNS_V6)
-                val builder = Builder()
-                    .setSession(getString(R.string.vpn_session))
-                    .setMtu(1500)
-                    .addAddress(InetAddress.getByName(TUN_V4), 32)
-                    .addDnsServer(dns4)
-                    .addRoute(dns4, 32)
-                    .addAddress(InetAddress.getByName(TUN_V6), 128)
-                    .addDnsServer(dns6)
-                    .addRoute(dns6, 128)
-                    .setBlocking(true)
-                if (Build.VERSION.SDK_INT >= 22) builder.setUnderlyingNetworks(underlay?.let { arrayOf(it) } ?: emptyArray())
-                if (bypass) builder.allowBypass()
-                exclusions.filter { it != packageName }.forEach { app ->
-                    try { builder.addDisallowedApplication(app) } catch (_: PackageManager.NameNotFoundException) { }
-                }
-                if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)
-                if(intercept) {
-                    if (locked) {
-                        builder.addRoute(InetAddress.getByName("0.0.0.0"), 0)
-                        builder.addRoute(InetAddress.getByName("::"), 0)
-                    } else {
-                        for (route in RoutePlan.publicRoutes) builder.addRoute(route.address, route.prefix)
-                    }
-                }
                 if (resolver == null && portal == null) resolverGate.expect()
-                val newTunnel=builder.establish() ?: throw IOException("VPN consent missing")
-                val oldTunnel = tunnel
-                val oldReader = readJob
-                tunnel = newTunnel
+                openTunnel(next, underlay)
                 rebuilt = true
-                tunnelNeedsRecovery = false
-                tunnelIntercepts=intercept;tunnelUnderlay=underlay;tunnelExcluded=exclusions;tunnelBypass=bypass;tunnelLockdown=locked
-                AppState.update {it.copy(interceptPublicDns=intercept)}
-                readJob = scope.launch {
-                    try{readPackets(newTunnel,intercept,underlay)}
-                    catch(cancelled:CancellationException){throw cancelled}
-                    catch(_:Exception){recoverTunnel(newTunnel)}
-                }
-                oldReader?.cancel()
-                runCatching { oldTunnel?.close() }
-                oldTunnel?.let {sessionStreams.remove(it)}
+                report { it.copy(interceptPublicDns = next.intercept) }
             } catch (error: Exception) {
                 val retained = tunnel
-                AppState.update { it.copy(status = if (retained == null) ProtectionStatus.ERROR else ProtectionStatus.DEGRADED,
+                report { it.copy(status = if (retained == null) ProtectionStatus.ERROR else ProtectionStatus.DEGRADED,
                     detail = getString(if (retained == null) R.string.vpn_error_detail else R.string.tunnel_recovering)) }
                 if (retained != null) scope.launch { recoverTunnel(retained) }
                 return@withLock
@@ -751,7 +749,7 @@ class DnsVpnService : VpnService() {
             PauseAlarm.schedulePortal(this, since + PORTAL_LIMIT_MS)
             val until = System.currentTimeMillis() + (since + PORTAL_LIMIT_MS - now).coerceAtLeast(0)
             val time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(until))
-            AppState.update { it.copy(status = ProtectionStatus.PORTAL, transport = "—", fallbackActive = false, fallbackServer = null, checkingDns = false, serverStatus = ServerStatus.UNKNOWN, networkDomains = emptyList(),
+            report { it.copy(status = ProtectionStatus.PORTAL, transport = "—", fallbackActive = false, fallbackServer = null, checkingDns = false, serverStatus = ServerStatus.UNKNOWN, networkDomains = emptyList(),
                 serverMessage = null, detail = getString(R.string.portal_detail, time)) }
             refreshNotification(getString(R.string.portal_notification, time))
             watchPortal(portal, profile.proxy)
@@ -761,7 +759,7 @@ class DnsVpnService : VpnService() {
         val suffixes=if(profile.splitDnsEnabled && local)
             DnsPrivacyPolicy.networkSuffixes(underlay?.let { knownDomains[it] ?: networkManager.getLinkProperties(it)?.domains })
         else emptyList()
-        if (AppState.snapshot.value.networkDomains != suffixes) AppState.update { it.copy(networkDomains = suffixes) }
+        if (AppState.snapshot.value.networkDomains != suffixes) report { it.copy(networkDomains = suffixes) }
         val changed=renewResolver || resolver==null || resolverNetwork!=underlay || resolverProfile?.resolverKey()!=profile.resolverKey() || resolverLocal!=local || resolverSuffixes!=suffixes
         if(changed) {
             diagnosticsJob?.cancel()
@@ -774,16 +772,20 @@ class DnsVpnService : VpnService() {
             } }
             if (!settings.matchesProxy(profile)) return@withLock
             resolverProfile = profile
-            resolver=underlay?.let { DnsClient(this,it,profile,allowLocalDns=local,networkSuffixes=suffixes,memoryKey=memoryKey,onResult=::hintHealth) }
+            resolver=underlay?.let { DnsClient(this,it,profile,allowLocalDns=local,networkSuffixes=suffixes,memoryKey=memoryKey,domainRules={ activeRules },onResult=::hintHealth) }
+            if (stopping) {
+                resolver = null
+                return@withLock
+            }
             resolverNetwork=underlay;resolverLocal=local;resolverSuffixes=suffixes
-            AppState.update { it.copy(protocolHealth = emptyList(), lastActivity = null, lastActivityMillis = 0, fallbackActive = false, fallbackServer = null,
+            report { it.copy(protocolHealth = emptyList(), lastActivity = null, lastActivityMillis = 0, fallbackActive = false, fallbackServer = null,
                 serverStatus = ServerStatus.UNKNOWN, serverMessage = null) }
             resolver?.startBackgroundProbes()
         }
         if (Build.VERSION.SDK_INT >= 22) setUnderlyingNetworks(underlay?.let { arrayOf(it) } ?: emptyArray())
         if (underlay == null) {
             allowSleep()
-            AppState.update { it.copy(status = ProtectionStatus.DEGRADED, detail = getString(R.string.offline_detail), transport = "—", padding = profile.ednsPaddingEnabled) }
+            report { it.copy(status = ProtectionStatus.DEGRADED, detail = getString(R.string.offline_detail), transport = "—", padding = profile.ednsPaddingEnabled) }
             refreshNotification(getString(R.string.offline_notification))
         } else if(changed || AppState.snapshot.value.status != ProtectionStatus.ACTIVE) {
             healthEpoch = epoch
@@ -792,13 +794,13 @@ class DnsVpnService : VpnService() {
                 healthJob?.cancel()
                 val probe = scope.launch(start = CoroutineStart.LAZY) {
                     val healthy = verify(client)
-                    if (!stopping && client === resolver && tunnel != null && (healthy || healthEpoch == networkEpoch.get())) {
-                        reportHealth(healthy)
+                    if (client != null && client === resolver && tunnel != null && (healthy || healthEpoch == networkEpoch.get())) {
+                        reportHealth(client, healthy)
                         if (!healthy) restartWatchdog()
                     }
                 }
                 healthJob = probe
-                AppState.update { it.copy(status = ProtectionStatus.DEGRADED,
+                report { it.copy(status = ProtectionStatus.DEGRADED,
                     checkingDns = true, detail = getString(R.string.health_checking), transport = "—", padding = profile.ednsPaddingEnabled) }
                 probe.invokeOnCompletion {
                     AppState.update { if (healthJob === probe) it.copy(checkingDns = false) else it }
@@ -814,8 +816,76 @@ class DnsVpnService : VpnService() {
         }
     }
 
-    private suspend fun resolveQuery(query: ByteArray, metrics: Boolean = true): ByteArray =
-        resolverGate.ask({ resolver }) { it.resolve(query, metrics) } ?: DnsWire.servfail(query)
+    private fun openTunnel(next: TunnelPlan, underlay: Network?) {
+        val dns4 = InetAddress.getByName(DNS_V4)
+        val dns6 = InetAddress.getByName(DNS_V6)
+        val builder = Builder()
+            .setSession(getString(R.string.vpn_session))
+            .setMtu(if (next.full) NativeFullTunnel.MTU else 1500)
+            .addAddress(InetAddress.getByName(TUN_V4), 32)
+            .addDnsServer(dns4)
+            .addRoute(dns4, 32)
+            .addAddress(InetAddress.getByName(TUN_V6), 128)
+            .addDnsServer(dns6)
+            .addRoute(dns6, 128)
+            .setBlocking(true)
+        for (route in next.routes) builder.addRoute(route.address, route.prefix)
+        if (Build.VERSION.SDK_INT >= 22) builder.setUnderlyingNetworks(underlay?.let { arrayOf(it) } ?: emptyArray())
+        if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)
+        if (next.bypass) builder.allowBypass()
+        fun added(add: () -> Unit) = try { add(); true } catch (_: PackageManager.NameNotFoundException) { false }
+        for (app in next.excluded - packageName) added { builder.addDisallowedApplication(app) }
+        if (next.only.isNotEmpty() && next.only.count { app -> added { builder.addAllowedApplication(app) } } == 0) throw IOException("No blocked app left")
+        val newTunnel = builder.establish() ?: throw IOException("VPN consent missing")
+        synchronized(tunnelLock) {
+            if (stopping) {
+                newTunnel.close()
+                throw IOException("Protection is off")
+            }
+            val oldTunnel = tunnel
+            val oldReader = readJob
+            plan = next
+            tunnel = newTunnel
+            tunnelNeedsRecovery = false
+            readJob = scope.launch {
+                try { readPackets(newTunnel, next) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { recoverTunnel(newTunnel) }
+            }
+            oldReader?.cancel()
+            runCatching { oldTunnel?.close() }
+            oldTunnel?.let { sessionStreams.remove(it) }
+        }
+    }
+
+    private fun holdBlockedApps(next: TunnelPlan?, underlay: Network?) {
+        healthJob?.cancel()
+        if (next == null) return closeTunnel()
+        diagnosticsJob?.cancel()
+        watchdogJob?.cancel()
+        watchdogJob = null
+        try {
+            if (tunnel == null || tunnelNeedsRecovery || plan != next) openTunnel(next, underlay)
+            else if (Build.VERSION.SDK_INT >= 22) setUnderlyingNetworks(underlay?.let { arrayOf(it) } ?: emptyArray())
+            report { it.copy(interceptPublicDns = false) }
+        } catch (_: Exception) { closeTunnel() }
+    }
+
+    internal suspend fun answer(query: ByteArray, flow: Flow, plan: TunnelPlan): ByteArray {
+        val real = !flow.udp || !TunHealthProbe.isHealthPort(flow.app.port)
+        val checked = real && plan.blocked.isNotEmpty()
+        val uid = if (checked) owners.uid(flow) else null
+        val blocked = uid != null && uid in plan.blocked
+        if (blocked) {
+            AppState.recordQuery(0, true, DnsWire.BlockCategory.APP, source = AdvancedStatsSource.RULES)
+            if (BlockedLog.enabled) BlockedLog.record(DnsWire.firstQuestionName(query), DnsWire.BlockCategory.APP, app = owners.app(uid))
+        }
+        if (blocked || plan.only.isNotEmpty()) return DnsWire.nxdomain(query)
+        if (checked && uid == null) return DnsWire.servfail(query)
+        return resolverGate.ask({ resolver }) { client ->
+            client.resolve(query, real) { (uid ?: owners.uid(flow))?.let(owners::app) }
+        } ?: DnsWire.servfail(query)
+    }
 
     private fun hintHealth(resolved: Boolean) {
         if (AppState.snapshot.value.status == if (resolved) ProtectionStatus.DEGRADED else ProtectionStatus.ACTIVE) healthWatch.hint()
@@ -823,11 +893,12 @@ class DnsVpnService : VpnService() {
 
     private suspend fun verify(client: DnsClient?): Boolean = client?.probe() == true && TunHealthProbe.check()
 
-    private suspend fun relayPackets(descriptor: ParcelFileDescriptor, underlay: Network?) {
+    private suspend fun relayPackets(descriptor: ParcelFileDescriptor, plan: TunnelPlan) {
         val native = try {
-            NativeFullTunnel.start(this, underlay, descriptor, { scope.launch { recoverTunnel(descriptor) } }) { query, udp, port ->
-                val answer = resolveQuery(query, !TunHealthProbe.isHealthPort(port))
-                if (udp) DnsWire.udpSafeResponse(query, answer) else answer
+            val blocks = if (plan.blocked.isEmpty()) null else { flow: Flow -> owners.uid(flow)?.let { it in plan.blocked } }
+            NativeFullTunnel.start(this, plan.network, descriptor, plan.intercept, { scope.launch { recoverTunnel(descriptor) } }, blocks) { query, flow ->
+                val answer = waiting.ask { answer(query, flow, plan) } ?: throw IOException("Too many queries")
+                if (flow.udp) DnsWire.udpSafeResponse(query, answer) else answer
             }
         } catch (cancelled: CancellationException) { throw cancelled
         } catch (_: Exception) { scope.launch { recoverTunnel(descriptor) }; return }
@@ -840,9 +911,9 @@ class DnsVpnService : VpnService() {
         }
     }
 
-    private suspend fun readPackets(descriptor: ParcelFileDescriptor, intercept: Boolean = false, underlay: Network? = null) {
+    private suspend fun readPackets(descriptor: ParcelFileDescriptor, plan: TunnelPlan) {
         if (tunnel !== descriptor || stopping) return
-        if (intercept) return relayPackets(descriptor, underlay)
+        if (plan.full) return relayPackets(descriptor, plan)
         val input = FileInputStream(descriptor.fileDescriptor)
         val output = FileOutputStream(descriptor.fileDescriptor)
         sessionStreams[descriptor] = input to output
@@ -853,10 +924,10 @@ class DnsVpnService : VpnService() {
                 if (tunnel === descriptor && !stopping) output.write(bytes)
             }
         }
-        val permits = Semaphore(128)
-        val tcp = DnsTcpProxy(tunnelScope, { resolveQuery(it) }, { sendPacket(it) }) {
-            scope.launch { recoverTunnel(descriptor) }
-        }
+        val permits = Semaphore(2 * WaitingQueries.LIMIT)
+        val tcp = DnsTcpProxy(tunnelScope, { query ->
+            waiting.ask { answer(query, Flow(false, source, sourcePort, destination, destinationPort), plan) } ?: DnsWire.servfail(query)
+        }, { sendPacket(it) }) { scope.launch { recoverTunnel(descriptor) } }
         try {
             while (scope.isActive && tunnel === descriptor) {
                 val length = input.read(buffer)
@@ -874,7 +945,8 @@ class DnsVpnService : VpnService() {
                 if (!DnsWire.validQuery(request.dnsMessage) || !permits.tryAcquire()) continue
                 val responseJob = tunnelScope.launch {
                     try {
-                        val answer = resolveQuery(request.dnsMessage, !TunHealthProbe.isHealthPort(request.sourcePort))
+                        val flow = Flow(true, request.source, request.sourcePort, request.destination, 53)
+                        val answer = waiting.ask { answer(request.dnsMessage, flow, plan) } ?: return@launch
                         sendPacket(DnsUdpPacket.response(request, DnsWire.udpSafeResponse(request.dnsMessage, answer)))
                     } catch (error: CancellationException) {
                         throw error
@@ -900,7 +972,7 @@ class DnsVpnService : VpnService() {
                 resolver = null
                 tunnelNeedsRecovery = true
                 recoveryScheduled = true
-                AppState.update { it.copy(status = ProtectionStatus.DEGRADED,
+                if (plan.only.isEmpty()) report { it.copy(status = ProtectionStatus.DEGRADED,
                     transport = "—", detail = getString(R.string.tunnel_recovering), reconnects = it.reconnects + 1) }
                 true
             }
@@ -914,7 +986,8 @@ class DnsVpnService : VpnService() {
         }
     }
 
-    private fun DnsSettings.resolverKey() = copy(excludedApps = emptySet(), compatibilityApps = emptySet(), advancedStats = false, rememberBlocked = false, updateCheck = true, captiveAuto = true, allowBypass = true)
+    private fun DnsSettings.resolverKey() = copy(excludedApps = emptySet(), compatibilityApps = emptySet(), advancedStats = false, rememberBlocked = false, updateCheck = true, captiveAuto = true, allowBypass = true,
+        domainRules = DomainRules(server = domainRules.server), appBlocks = AppBlocks(), blocklists = BlocklistOptions())
 
     @Synchronized private fun diagnoseFailure() {
         val selection = settings.current().transportSelection
@@ -964,7 +1037,7 @@ class DnsVpnService : VpnService() {
         check.start()
     }
 
-    private suspend fun testFallback(specs: List<String>) {
+    private suspend fun testFallback(specs: List<String>, exception: Boolean) {
         val network = activeNetwork ?: return
         val client = resolver ?: return
         val proxy = settings.proxy()
@@ -977,7 +1050,7 @@ class DnsVpnService : VpnService() {
             if (!current()) return
             val server = org.dnsbunker.android.core.FallbackServer.parse(spec)
             results[spec] = if (server == null) null else try {
-                client.testFallback(server, proxy)
+                client.testFallback(server, proxy, exception)
             } catch (c: CancellationException) { throw c } catch (_: Exception) { null }
             if (!current()) return
             AppState.update { if (current()) it.copy(fallbackTests = LinkedHashMap(results)) else it }
@@ -995,14 +1068,23 @@ class DnsVpnService : VpnService() {
         watchdogJob = scope.launch { watchConnection() }
     }
 
-    private fun reportHealth(healthy: Boolean) {
-        if (stopping) return
+    private fun report(still: () -> Boolean = { true }, change: (RuntimeSnapshot) -> RuntimeSnapshot) {
+        synchronized(statusLock) { if (!stopping && still()) AppState.update(change) }
+    }
+
+    private fun reportOff() = synchronized(statusLock) {
+        AppState.update { it.copy(status = ProtectionStatus.OFF, transport = "—", currentWifi = null, networkDomains = emptyList(), fallbackActive = false, fallbackServer = null, detail = getString(R.string.off_detail)) }
+    }
+
+    private fun reportHealth(client: DnsClient, healthy: Boolean) {
+        val current = { client === resolver }
+        if (stopping || !current()) return
         if (healthy) {
             recoveryAttempt = 0
             if (networkChangedJob?.isActive != true) allowSleep()
             if (Build.VERSION.SDK_INT >= 23) vpnNetwork?.let { networkManager.reportNetworkConnectivity(it,true) }
-            AppState.update { it.copy(serverStatus = ServerStatus.OK, serverMessage = null) }
-            resolver?.let(::refreshEndpoints)
+            report(current) { it.copy(serverStatus = ServerStatus.OK, serverMessage = null) }
+            refreshEndpoints(client)
         } else {
             diagnoseFailure()
         }
@@ -1021,12 +1103,12 @@ class DnsVpnService : VpnService() {
             snapshot.usingFallback && custom != null -> getString(R.string.fallback_custom_notification, custom)
             else -> getString(R.string.degraded_notification)
         }
-        AppState.update { it.copy(status = if (healthy) ProtectionStatus.ACTIVE else ProtectionStatus.DEGRADED,
-            transport = if (healthy) resolver?.lastTransport ?: "—" else "—",
+        report(current) { it.copy(status = if (healthy) ProtectionStatus.ACTIVE else ProtectionStatus.DEGRADED,
+            transport = if (healthy) client.lastTransport ?: "—" else "—",
             fallbackActive = if (healthy) false else it.fallbackActive,
             fallbackServer = if (healthy) null else it.fallbackServer,
             detail = detail) }
-        refreshNotification(note)
+        refreshNotification(note, still = current)
     }
 
     private fun isVirtualDnsAddress(version: Int, address: ByteArray): Boolean =
@@ -1045,19 +1127,21 @@ class DnsVpnService : VpnService() {
             val hinted = healthWatch.pause(AppState.snapshot.value.status == ProtectionStatus.ACTIVE, settling(), interactive)
             if (!settings.current().watchdogEnabled || tunnel == null) return
             val client = resolver ?: return
+            val steady = !hinted && AppState.snapshot.value.status == ProtectionStatus.ACTIVE
+            val answered = client.resolvedSince(since)
+            if (!HealthWatch.needed(steady, interactive, answered)) continue
             client.startBackgroundProbes()
             val epoch = networkEpoch.get()
-            val steady = !hinted && AppState.snapshot.value.status == ProtectionStatus.ACTIVE
-            val success = steady && (client.resolvedSince(since) || TunHealthProbe.check()) || verify(client)
+            val success = steady && (answered || TunHealthProbe.check()) || verify(client)
             if (!kotlinx.coroutines.currentCoroutineContext().isActive) return
             if (epoch != networkEpoch.get() || client !== resolver || tunnel == null) continue
-            reportHealth(success)
+            reportHealth(client, success)
             if (success) {
                 consecutiveFailures = 0
             } else {
                 consecutiveFailures++
                 if (consecutiveFailures >= 3) {
-                    AppState.update { it.copy(status = ProtectionStatus.DEGRADED, detail = getString(R.string.watchdog_failed), reconnects = it.reconnects + 1) }
+                    report({ client === resolver }) { it.copy(status = ProtectionStatus.DEGRADED, detail = getString(R.string.watchdog_failed), reconnects = it.reconnects + 1) }
                     reconcile(renewResolver = true)
                     consecutiveFailures = 0
                 }
@@ -1066,17 +1150,21 @@ class DnsVpnService : VpnService() {
     }
 
     private fun closeTunnel() {
-        diagnosticsJob?.cancel()
-        watchdogJob?.cancel()
-        watchdogJob = null
-        fullStack?.close();fullStack=null
-        readJob?.cancel()
-        readJob = null
-        val descriptor = tunnel
-        tunnel = null
-        tunnelNeedsRecovery = false
-        runCatching { descriptor?.close() }
-        descriptor?.let{sessionStreams.remove(it)}
+        synchronized(tunnelLock) {
+            diagnosticsJob?.cancel()
+            watchdogJob?.cancel()
+            watchdogJob = null
+            fullStack?.close();fullStack=null
+            readJob?.cancel()
+            readJob = null
+            val descriptor = tunnel
+            tunnel = null
+            plan = TunnelPlan()
+            tunnelNeedsRecovery = false
+            runCatching { descriptor?.close() }
+            descriptor?.let{sessionStreams.remove(it)}
+        }
+        AppState.update { it.copy(interceptPublicDns = false) }
     }
 
     @Volatile private var notificationText: String? = null
@@ -1085,9 +1173,10 @@ class DnsVpnService : VpnService() {
     private var postedNotice: Notice? = null
     private fun notice(text: String) = Notice(text, AppState.snapshot.value.status, lockdownEnabled)
 
-    private fun refreshNotification(message: String, force: Boolean = false) {
-        notificationText = message
+    private fun refreshNotification(message: String, force: Boolean = false, still: () -> Boolean = { true }) {
         synchronized(noticeLock) {
+            if (stopping || !still()) return
+            notificationText = message
             val notice = notice(message)
             if (!force && notice == postedNotice) return
             postedNotice = notice
@@ -1131,6 +1220,7 @@ class DnsVpnService : VpnService() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        owners.forget()
         if (stopping) return
         val snapshot = AppState.snapshot.value
         val detail = if (snapshot.usingFallback) {
@@ -1146,7 +1236,7 @@ class DnsVpnService : VpnService() {
                 android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(settings.pausedUntil())))
             ProtectionStatus.OFF -> getString(R.string.off_detail)
         }
-        AppState.update { it.copy(detail = detail) }
+        report { it.copy(detail = detail) }
         refreshNotification(detail, force = true)
         createChannel()
     }
@@ -1164,7 +1254,8 @@ class DnsVpnService : VpnService() {
         resolver=null
         healthJob?.cancel();watchdogJob?.cancel()
         closeTunnel()
-        AppState.update {it.copy(status=ProtectionStatus.OFF,transport="—",currentWifi=null,androidValidated=false,networkDomains=emptyList(),fallbackActive=false,fallbackServer=null,detail=getString(R.string.off_detail))}
+        reportOff()
+        AppState.update { it.copy(androidValidated = false) }
         warnRevoked()
         super.onRevoke()
         stopSelf()
@@ -1182,7 +1273,8 @@ class DnsVpnService : VpnService() {
         try { networkManager.unregisterNetworkCallback(networkCallback) } catch (_: Exception) { }
         closeTunnel()
         scope.cancel()
-        AppState.update { it.copy(status = ProtectionStatus.OFF, transport = "—", currentWifi = null, networkDomains = emptyList(), fallbackActive = false, fallbackServer = null, detail = getString(R.string.off_detail)) }
+        reportOff()
+        synchronized(noticeLock) { NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID) }
         super.onDestroy()
     }
 }

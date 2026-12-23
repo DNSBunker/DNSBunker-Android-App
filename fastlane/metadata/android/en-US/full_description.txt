@@ -13,9 +13,12 @@
 <li>One switch to turn protection on, with a clear status and live statistics: answered and blocked queries, filter categories (HaGeZi Pro and HaGeZi TIF) and response times.</li>
 <li>App and Wi-Fi exceptions. Orbot, SOCKS5 and HTTP CONNECT suspend Wi-Fi exceptions, router DNS and network bypass.</li>
 <li>Choose what happens when DNSBunker cannot be reached: killswitch (default), the network’s DNS or your own encrypted servers (DoH, DoH/3, DoT, DoQ).</li>
-<li>Picks the fastest and most stable protocol per network automatically and keeps a small answer cache for patchy mobile connections.</li>
+<li>Picks the fastest and most stable protocol per network automatically. The DNS booster answers from its cache and renews expired answers in the background.</li>
 <li>Pause for 5, 15 or 60 minutes. Optional Wi-Fi sign-in assistance allows a temporary exception for the system login app.</li>
-<li>Optional list of recently blocked domains with a link to report false positives.</li>
+<li>Optional list of recently blocked domains with a link to report false positives. On Android 11 or later it shows which app had which domains blocked.</li>
+<li>Cut apps off from the network on Wi-Fi, on mobile data or both (Android 11 or later).</li>
+<li>Your own domain rules: block domains with or without subdomains, or allow them through an encrypted DNS server of your choice or the network’s DNS.</li>
+<li>Your own blocklists in the AdBlock and AdGuard format from a web address or a file, with automatic updates. The check runs on your device.</li>
 <li>Clear hints when the DNSBunker server or the network is the problem, and a guide to use DNSBunker through Android's Private DNS without the app VPN.</li>
 <li>Local names such as nas.home.arpa are never sent to the public resolver; router DNS can be allowed for trusted Wi-Fi networks.</li>
 <li>Automatic recovery after network changes, restart after updates and phone restarts, Quick Settings tile, dark mode and six languages (English, German, French, Spanish, Italian, Russian).</li>
@@ -26,7 +29,7 @@
 <p><b>Privacy</b></p>
 <ul>
 <li>No ads, no trackers, no telemetry, no account.</li>
-<li>Domain lists stay in memory. On Android 6 or later you can opt in to encrypted storage of counts and timings on this device. Turning storage off deletes saved figures.</li>
+<li>The list of blocked domains stays in memory. Your domain rules and blocklists are stored on this device only. The app downloads lists from the addresses you enter. On Android 6 or later you can opt in to encrypted storage of counts and timings on this device. Turning storage off deletes saved figures.</li>
 <li>Android backups are disabled for the app.</li>
 </ul>
 
@@ -39,7 +42,7 @@
 <li>Run at startup: turns protection back on after a phone restart if it was on before.</li>
 <li>Install apps: only used to install verified updates of DNSBunker itself. You start them in the app. On Android 12 or later, Android usually does not ask again.</li>
 <li>Location all the time: optional, only so Wi-Fi exceptions apply right after a restart.</li>
-<li>Visible apps: used for the list of app exceptions, which can also show system apps. The list never leaves your device.</li>
+<li>Visible apps: used to exclude or block apps, including system apps, and for the app names in the list of blocked domains. This information never leaves your device.</li>
 </ul>
 
 <p>Apps that use their own encrypted DNS (for example some browsers) are not affected by any system DNS protection. Privacy policy: https://dnsbunker.org/privacy.html</p>

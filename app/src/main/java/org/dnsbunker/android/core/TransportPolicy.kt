@@ -66,6 +66,8 @@ class TransportPolicy(
         }
         return names.filterNot(::quic).sortedBy { state(it).retryAt }.take(2)
     }
+    @Synchronized fun paused(names: List<String>, tried: List<String>): List<String> =
+        names.filterNot { it in tried || quic(it) }.sortedBy { state(it).retryAt }
     @Synchronized fun hedgeDelay(name: String): Long {
         val health = state(name)
         if (health.samples == 0) return 700

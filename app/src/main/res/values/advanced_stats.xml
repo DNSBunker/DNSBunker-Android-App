@@ -15,4 +15,5 @@
     <string name="stats_persist_error">The app could not update encrypted storage. Try deleting the saved figures again.</string>
     <string name="stats_persist_delete">Delete saved statistics</string>
     <string name="stats_persist_unsupported">Encrypted storage requires Android 6 or later.</string>
+    <string name="advanced_stats_own">Your rules and lists</string>
 </resources>

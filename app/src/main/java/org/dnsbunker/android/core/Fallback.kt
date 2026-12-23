@@ -5,8 +5,6 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionSpec
 import okhttp3.Dns
@@ -16,7 +14,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.internal.tls.OkHostnameVerifier
 import java.io.Closeable
-import java.io.DataInputStream
 import java.io.IOException
 import java.net.DatagramSocket
 import java.net.Inet6Address
@@ -58,6 +55,16 @@ enum class FallbackPreset(val provider: String, val host: String) {
         servers.size >= FallbackServer.LIMIT -> servers
         else -> servers + spec
     }
+}
+
+enum class OpenServer(val provider: String, val host: String) {
+    ADGUARD("AdGuard DNS", "unfiltered.adguard-dns.com"),
+    CLOUDFLARE("Cloudflare", "cloudflare-dns.com"),
+    DIGITALE_GESELLSCHAFT("Digitale Gesellschaft", "dns.digitale-gesellschaft.ch"),
+    DNS4EU("DNS4EU", "unfiltered.joindns4.eu"),
+    QUAD9("Quad9", "dns10.quad9.net");
+
+    val spec = "https://$host/dns-query"
 }
 
 data class FallbackServer(val kind: FallbackKind, val host: String, val port: Int, val path: String) {
@@ -111,12 +118,16 @@ data class FallbackServer(val kind: FallbackKind, val host: String, val port: In
     }
 }
 
-class FallbackResolver(private val service: VpnService, private val network: Network, private val servers: List<FallbackServer>, private val proxy: AppProxy? = null) : Closeable {
+class FallbackResolver(private val service: VpnService, private val network: Network, private val servers: List<FallbackServer>, private val proxy: AppProxy? = null,
+    private val lookup: (suspend (String) -> List<InetAddress>)? = null) : Closeable {
+    private companion object {
+        val dispatcher = Dispatchers.IO.limitedParallelism(64)
+    }
+
     private val sockets = ProtectedSockets(service, network, proxy)
     private val bootstrap = ConcurrentHashMap<String, Pair<Long, List<InetAddress>>>()
     private val connecting = PendingConnections()
-    private val dotLocks = ConcurrentHashMap<FallbackServer, Mutex>()
-    private val dotConnections = ConcurrentHashMap<FallbackServer, SSLSocket>()
+    private val dotSessions = ConcurrentHashMap<FallbackServer, DotSession>()
     private val quicSessions = ConcurrentHashMap<String, Pair<DatagramSocket, Long>>()
     @Volatile private var closed = false
 
@@ -144,15 +155,25 @@ class FallbackResolver(private val service: VpnService, private val network: Net
     }
     private val http by httpClient
 
+    private fun known(host: String) = bootstrap[host]?.takeIf { System.nanoTime() - it.first < 300_000_000_000L }?.second
+
+    private fun remember(host: String, found: List<InetAddress>): List<InetAddress> {
+        val usable = found.filter { !it.isLoopbackAddress && !it.isAnyLocalAddress && !it.isMulticastAddress }
+        if (usable.isEmpty()) throw UnknownHostException(host)
+        bootstrap[host] = System.nanoTime() to usable
+        return usable
+    }
+
     private fun addresses(server: FallbackServer): List<InetAddress> {
         server.literal?.let { return listOf(it) }
         if (proxy != null) return AppProxy.remoteDns.lookup(server.host)
-        val now = System.nanoTime()
-        bootstrap[server.host]?.takeIf { now - it.first < 300_000_000_000L }?.let { return it.second }
-        val found = network.getAllByName(server.host).filter { !it.isLoopbackAddress && !it.isAnyLocalAddress && !it.isMulticastAddress }
-        if (found.isEmpty()) throw UnknownHostException(server.host)
-        bootstrap[server.host] = now to found
-        return found
+        if (lookup != null) return bootstrap[server.host]?.second ?: throw UnknownHostException(server.host)
+        return known(server.host) ?: remember(server.host, network.getAllByName(server.host).toList())
+    }
+
+    private suspend fun lookUp(server: FallbackServer) {
+        if (lookup == null || proxy != null || server.literal != null || known(server.host) != null) return
+        remember(server.host, lookup(server.host))
     }
 
     suspend fun resolve(query: ByteArray): ByteArray = resolveWithServer(query).first
@@ -163,7 +184,8 @@ class FallbackResolver(private val service: VpnService, private val network: Net
             if (proxy != null && !server.kind.supportsProxy) continue
             if (closed) throw IOException("Fallback closed")
             try {
-                val answer = withContext(Dispatchers.IO) {
+                lookUp(server)
+                val answer = withContext(dispatcher) {
                     when (server.kind) {
                         FallbackKind.DOH -> doh(server, query)
                         FallbackKind.DOT -> dot(server, query)
@@ -201,35 +223,8 @@ class FallbackResolver(private val service: VpnService, private val network: Net
         }
     }
 
-    private suspend fun dot(server: FallbackServer, query: ByteArray): ByteArray {
-        val lock = dotLocks.getOrPut(server) { Mutex() }
-        return lock.withLock {
-            var answer: ByteArray? = null
-            for (attempt in 0..1) {
-                try {
-                    val socket = dotConnections[server]?.takeUnless { it.isClosed } ?: connectDot(server).also {
-                        synchronized(this@FallbackResolver) {
-                            if (closed) {
-                                it.close()
-                                throw IOException("Fallback closed")
-                            }
-                            dotConnections[server] = it
-                        }
-                    }
-                    socket.outputStream.apply { write(DnsWire.framed(query)); flush() }
-                    val input = DataInputStream(socket.inputStream)
-                    val n = input.readUnsignedShort()
-                    if (n !in 12..65535) throw IOException("Fallback DoT size")
-                    answer = ByteArray(n).also { input.readFully(it) }
-                    break
-                } catch (e: IOException) {
-                    dotConnections.remove(server)?.let { runCatching { it.close() } }
-                    if (attempt == 1 || closed) throw e
-                }
-            }
-            answer ?: throw IOException("Fallback DoT")
-        }
-    }
+    private suspend fun dot(server: FallbackServer, query: ByteArray): ByteArray =
+        dotSessions.getOrPut(server) { DotSession(4_000) { connectDot(server) } }.exchange(query).answer
 
     private fun connectDot(server: FallbackServer): SSLSocket {
         if (closed) throw IOException("Fallback closed")
@@ -305,8 +300,8 @@ class FallbackResolver(private val service: VpnService, private val network: Net
     @Synchronized override fun close() {
         closed = true
         connecting.close()
-        for (socket in dotConnections.values) runCatching { socket.close() }
-        dotConnections.clear()
+        for (session in dotSessions.values) session.close()
+        dotSessions.clear()
         for ((socket, handle) in quicSessions.values) { NativeQuic.nativeClose(handle); socket.close() }
         quicSessions.clear()
         if (httpClient.isInitialized()) runCatching { http.dispatcher.executorService.shutdown(); http.connectionPool.evictAll() }

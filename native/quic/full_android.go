@@ -31,11 +31,8 @@ import (
 	"gvisor.dev/gvisor/pkg/waiter"
 )
 
-var tcpBuffers = sync.Pool{New: func() any { b := make([]byte, 32768); return &b }}
-var dnsBuffers = sync.Pool{New: func() any { b := make([]byte, 65535); return &b }}
-
-var virtualDNS4 = net.ParseIP("198.18.0.1")
-var virtualDNS6 = net.ParseIP("fd77:db4b::1")
+const maxMTU = 9000
+const maxPending = 16
 
 type fullEngine struct {
 	token       int64
@@ -43,32 +40,34 @@ type fullEngine struct {
 	cancel      context.CancelFunc
 	stack       *stack.Stack
 	link        *tunLink
-	slots       chan struct{}
+	slots       *slots
 	dnsSlots    chan struct{}
+	queries     chan struct{}
 	mu          sync.Mutex
 	connections map[net.Conn]struct{}
 	closed      bool
+	guarded     bool
+	intercept   bool
 }
 
 var engines sync.Map
 
-func (e *fullEngine) acquire(dns bool) bool {
-	c := e.slots
-	if dns {
-		c = e.dnsSlots
+func (e *fullEngine) acquire(dns bool, f *flow) bool {
+	if !dns {
+		return e.slots.acquire(f)
 	}
 	select {
-	case c <- struct{}{}:
+	case e.dnsSlots <- struct{}{}:
 		return true
 	default:
 		return false
 	}
 }
-func (e *fullEngine) release(dns bool) {
+func (e *fullEngine) release(dns bool, f *flow) {
 	if dns {
 		<-e.dnsSlots
 	} else {
-		<-e.slots
+		e.slots.release(f)
 	}
 }
 func (e *fullEngine) track(c net.Conn) bool {
@@ -88,7 +87,7 @@ func (e *fullEngine) untrack(c net.Conn) {
 	e.mu.Unlock()
 }
 func (e *fullEngine) dial(network, address string) (net.Conn, error) {
-	d := net.Dialer{Timeout: 6 * time.Second, KeepAlive: 30 * time.Second, Control: func(_, _ string, raw syscall.RawConn) error {
+	d := net.Dialer{Timeout: 6 * time.Second, KeepAlive: -1, Control: func(_, _ string, raw syscall.RawConn) error {
 		var result error
 		err := raw.Control(func(fd uintptr) {
 			if C.bridge_protect(C.longlong(e.token), C.int(fd)) != 1 {
@@ -102,37 +101,42 @@ func (e *fullEngine) dial(network, address string) (net.Conn, error) {
 	}}
 	return d.DialContext(e.ctx, network, address)
 }
-func (e *fullEngine) dns(q []byte, udp bool, port uint16, out []byte) ([]byte, error) {
+func flag(on bool) C.int {
+	if on {
+		return 1
+	}
+	return 0
+}
+
+func (e *fullEngine) dns(q []byte, id stack.TransportEndpointID, udp bool, out []byte) ([]byte, error) {
 	if len(q) < 12 || len(q) > 65535 || len(out) < 65535 {
 		return nil, errors.New("DNS size")
 	}
-	flag := 0
-	if udp {
-		flag = 1
-	}
-	n := int(C.bridge_dns(C.longlong(e.token), unsafe.Pointer(&q[0]), C.int(len(q)), C.int(flag), C.int(port), unsafe.Pointer(&out[0])))
+	app, server := id.RemoteAddress.AsSlice(), id.LocalAddress.AsSlice()
+	n := int(C.bridge_dns(C.longlong(e.token), unsafe.Pointer(&q[0]), C.int(len(q)), flag(udp), unsafe.Pointer(&app[0]), C.int(id.RemotePort),
+		unsafe.Pointer(&server[0]), C.int(id.LocalPort), C.int(len(app)), unsafe.Pointer(&out[0])))
 	if n < 12 || n > 65535 {
 		return nil, errors.New("DNS unavailable")
 	}
 	return out[:n], nil
 }
-func hijack(id stack.TransportEndpointID) bool {
-	if id.LocalPort != 53 {
-		return false
+
+func (e *fullEngine) check(id stack.TransportEndpointID, udp bool) C.int {
+	if !e.guarded {
+		return C.BRIDGE_ALLOWED
 	}
-	ip := net.IP(id.LocalAddress.AsSlice())
-	if ip.Equal(virtualDNS4) || ip.Equal(virtualDNS6) {
-		return true
-	}
-	return !(ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast())
+	app, server := id.RemoteAddress.AsSlice(), id.LocalAddress.AsSlice()
+	return C.bridge_check(C.longlong(e.token), flag(udp), unsafe.Pointer(&app[0]), C.int(id.RemotePort),
+		unsafe.Pointer(&server[0]), C.int(id.LocalPort), C.int(len(app)))
+}
+func (e *fullEngine) target(id stack.TransportEndpointID) target {
+	return classify(net.IP(id.LocalAddress.AsSlice()), id.LocalPort, e.intercept)
 }
 func destination(id stack.TransportEndpointID) string {
 	return net.JoinHostPort(net.IP(id.LocalAddress.AsSlice()).String(), strconv.Itoa(int(id.LocalPort)))
 }
 
-func (e *fullEngine) serveTCPDNS(local net.Conn, port uint16) {
-	out := dnsBuffers.Get().(*[]byte)
-	defer dnsBuffers.Put(out)
+func (e *fullEngine) serveTCPDNS(local net.Conn, id stack.TransportEndpointID) {
 	prefix := make([]byte, 2)
 	for {
 		local.SetReadDeadline(time.Now().Add(30 * time.Second))
@@ -147,13 +151,19 @@ func (e *fullEngine) serveTCPDNS(local net.Conn, port uint16) {
 		if _, err := io.ReadFull(local, q); err != nil {
 			return
 		}
-		answer, err := e.dns(q, false, port, *out)
+		select {
+		case e.queries <- struct{}{}:
+		case <-e.ctx.Done():
+			return
+		}
+		out := buffers.Get().(*[]byte)
+		answer, err := e.dns(q, id, false, *out)
+		<-e.queries
+		frame := append(binary.BigEndian.AppendUint16(nil, uint16(len(answer))), answer...)
+		buffers.Put(out)
 		if err != nil {
 			return
 		}
-		frame := make([]byte, len(answer)+2)
-		binary.BigEndian.PutUint16(frame, uint16(len(answer)))
-		copy(frame[2:], answer)
 		local.SetWriteDeadline(time.Now().Add(8 * time.Second))
 		if _, err := local.Write(frame); err != nil {
 			return
@@ -161,60 +171,53 @@ func (e *fullEngine) serveTCPDNS(local net.Conn, port uint16) {
 	}
 }
 
-func (e *fullEngine) serveUDPDNS(local net.Conn, port uint16) {
-	read := dnsBuffers.Get().(*[]byte)
-	defer dnsBuffers.Put(read)
-	var wg sync.WaitGroup
-	var writeMu sync.Mutex
-	inflight := make(chan struct{}, 16)
+func (e *fullEngine) serveUDPDNS(local net.Conn, src source, id stack.TransportEndpointID) {
+	var answering sync.WaitGroup
+	defer answering.Wait()
+	asked := newPending(func() { local.Close() })
 	for {
-		local.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
-		n, err := local.Read(*read)
+		buffer, n, err := src.next()
 		if err != nil {
-			var timeout net.Error
-			if errors.As(err, &timeout) && timeout.Timeout() && len(inflight) > 0 {
-				continue
-			}
-			break
+			return
 		}
-		select {
-		case inflight <- struct{}{}:
-		default:
+		q := append([]byte(nil), (*buffer)[:n]...)
+		buffers.Put(buffer)
+		if !asked.begin(maxPending) {
 			continue
 		}
-		q := append([]byte(nil), (*read)[:n]...)
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer func() { <-inflight }()
-			out := dnsBuffers.Get().(*[]byte)
-			defer dnsBuffers.Put(out)
-			answer, err := e.dns(q, true, port, *out)
-			if err != nil {
-				return
+		select {
+		case e.queries <- struct{}{}:
+		default:
+			asked.end()
+			continue
+		}
+		answering.Go(func() {
+			defer asked.end()
+			out := buffers.Get().(*[]byte)
+			defer buffers.Put(out)
+			answer, err := e.dns(q, id, true, *out)
+			<-e.queries
+			if err == nil {
+				local.Write(answer)
 			}
-			writeMu.Lock()
-			local.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			local.Write(answer)
-			writeMu.Unlock()
-		}()
+		})
 	}
-	wg.Wait()
 }
 
 func (e *fullEngine) tcp(r *tcp.ForwarderRequest) {
 	id := r.ID()
-	dns := hijack(id)
-	if !e.acquire(dns) {
+	target := e.target(id)
+	dns := target == answered
+	if target == refused || !e.acquire(dns, nil) {
 		r.Complete(true)
 		return
 	}
 	go func() {
-		defer e.release(dns)
-		var remote net.Conn
+		defer e.release(dns, nil)
+		var remote *net.TCPConn
 		if !dns {
-			if id.LocalPort == 53 && !net.IP(id.LocalAddress.AsSlice()).IsPrivate() {
-				r.Complete(true)
+			if verdict := e.check(id, false); verdict != C.BRIDGE_ALLOWED {
+				r.Complete(verdict == C.BRIDGE_BLOCKED)
 				return
 			}
 			conn, err := e.dial("tcp", destination(id))
@@ -227,7 +230,7 @@ func (e *fullEngine) tcp(r *tcp.ForwarderRequest) {
 				return
 			}
 			defer e.untrack(conn)
-			remote = conn
+			remote = conn.(*net.TCPConn)
 		}
 		var queue waiter.Queue
 		endpoint, endpointError := r.CreateEndpoint(&queue)
@@ -242,55 +245,44 @@ func (e *fullEngine) tcp(r *tcp.ForwarderRequest) {
 		}
 		defer e.untrack(local)
 		if dns {
-			e.serveTCPDNS(local, id.RemotePort)
+			e.serveTCPDNS(local, id)
 			return
 		}
-		a := newActivity()
-		done := make(chan struct{}, 2)
-		half := func(dst, src net.Conn) {
-			buffer := tcpBuffers.Get().(*[]byte)
-			err := pump(dst, src, a, tcpIdle, *buffer, 30*time.Second)
-			tcpBuffers.Put(buffer)
-			if errors.Is(err, io.EOF) {
-				if c, ok := dst.(interface{ CloseWrite() error }); ok {
-					c.CloseWrite()
-				}
-			} else {
-				dst.Close()
-				src.Close()
-			}
-			done <- struct{}{}
-		}
-		go half(remote, local)
-		go half(local, remote)
-		<-done
-		<-done
+		relayTCP(local, endpoint, &queue, remote)
 	}()
 }
 func (e *fullEngine) udp(r *udp.ForwarderRequest) bool {
 	id := r.ID()
-	dns := hijack(id)
-	if !e.acquire(dns) {
+	target := e.target(id)
+	dns := target == answered
+	f := &flow{activity: newActivity()}
+	if target == refused || !e.acquire(dns, f) {
 		return false
 	}
 	var queue waiter.Queue
 	endpoint, endpointError := r.CreateEndpoint(&queue)
 	if endpointError != nil {
-		e.release(dns)
+		e.release(dns, f)
 		return true
 	}
 	local := gonet.NewUDPConn(&queue, endpoint)
+	e.slots.attach(f, local)
 	go func() {
-		defer e.release(dns)
+		defer e.release(dns, f)
 		if !e.track(local) {
 			return
 		}
 		defer e.untrack(local)
+		sent := newStackSource(endpoint, &queue)
+		defer sent.close()
 		if dns {
-			e.serveUDPDNS(local, id.RemotePort)
+			e.serveUDPDNS(local, sent, id)
 			return
 		}
-		if id.LocalPort == 53 && !net.IP(id.LocalAddress.AsSlice()).IsPrivate() {
+		if verdict := e.check(id, true); verdict != C.BRIDGE_ALLOWED {
+			if verdict == C.BRIDGE_BLOCKED {
+				drain(local, blockedIdle)
+			}
 			return
 		}
 		remote, err := e.dial("udp", destination(id))
@@ -301,37 +293,24 @@ func (e *fullEngine) udp(r *udp.ForwarderRequest) bool {
 			return
 		}
 		defer e.untrack(remote)
-		a := newActivity()
-		done := make(chan struct{}, 2)
-		relay := func(dst, src net.Conn) {
-			buffer := dnsBuffers.Get().(*[]byte)
-			pump(dst, src, a, udpIdle, *buffer, 5*time.Second)
-			dnsBuffers.Put(buffer)
-			local.Close()
-			remote.Close()
-			done <- struct{}{}
-		}
-		go relay(remote, local)
-		go relay(local, remote)
-		<-done
-		<-done
+		relayUDP(local, sent, remote, f)
 	}()
 	return true
 }
 
 //export dnsbunker_full_start
-func dnsbunker_full_start(token C.longlong, mtu C.int, fd C.int) C.int {
+func dnsbunker_full_start(token C.longlong, mtu C.int, fd C.int, guarded C.int, intercept C.int) C.int {
 	tun := int(fd)
 	if tun < 0 {
 		return 0
 	}
-	if _, exists := engines.Load(int64(token)); exists || mtu < 1280 || mtu > 1500 {
+	if _, exists := engines.Load(int64(token)); exists || mtu < 1280 || mtu > maxMTU {
 		syscall.Close(tun)
 		return 0
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	e := &fullEngine{token: int64(token), ctx: ctx, cancel: cancel, slots: make(chan struct{}, 512), dnsSlots: make(chan struct{}, 256), connections: make(map[net.Conn]struct{})}
-	child, err := fdbased.New(&fdbased.Options{FDs: []int{tun}, MTU: uint32(mtu), RXChecksumOffload: true, ClosedFunc: func(tcpip.Error) {
+	e := &fullEngine{token: int64(token), ctx: ctx, cancel: cancel, slots: newSlots(maxConnections, maxFlows), dnsSlots: make(chan struct{}, 256), queries: make(chan struct{}, 256), connections: make(map[net.Conn]struct{}), guarded: guarded != 0, intercept: intercept != 0}
+	child, err := fdbased.New(&fdbased.Options{FDs: []int{tun}, MTU: uint32(mtu), RXChecksumOffload: true, ProcessorsPerChannel: 1, ClosedFunc: func(tcpip.Error) {
 		if ctx.Err() == nil {
 			C.bridge_closed(token)
 		}
@@ -382,8 +361,14 @@ func dnsbunker_full_stop(token C.longlong) {
 	}
 	e.connections = make(map[net.Conn]struct{})
 	e.mu.Unlock()
+	e.link.detach()
 	e.stack.RemoveNIC(1)
 	e.link.closeFD()
 	e.stack.Close()
 	go e.stack.Wait()
+	time.AfterFunc(time.Second, func() {
+		for _, endpoint := range e.stack.RegisteredEndpoints() {
+			endpoint.Abort()
+		}
+	})
 }

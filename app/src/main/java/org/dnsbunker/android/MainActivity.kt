@@ -191,12 +191,12 @@ class MainActivity : ComponentActivity() {
                 if (it.proxy == null && !AppState.snapshot.value.lockdown) it.copy(allowBypass = enabled) else it
             } },
             setFallback = { mode, servers -> change { it.copy(fallbackMode = mode, fallbackServers = servers) } },
-            testFallback = { servers ->
-                val status = AppState.snapshot.value
-                if (status.canDiagnose && !status.fallbackTesting)
-                    ContextCompat.startForegroundService(this, Intent(this, DnsVpnService::class.java)
-                        .setAction(DnsVpnService.ACTION_TEST_FALLBACK).putExtra(DnsVpnService.EXTRA_SERVERS, servers.toTypedArray()))
-            },
+            testFallback = { servers -> testServers(servers, exception = false) },
+            setDomainRules = { rules -> change { it.copy(domainRules = rules) } },
+            testExceptionServer = { server -> testServers(listOf(server), exception = true) },
+            setAppBlocks = { blocks -> change { it.copy(appBlocks = blocks) } },
+            setDnsBooster = { enabled -> change { it.copy(dnsBooster = enabled) } },
+            setBlocklistOptions = { options -> settings.update { it.copy(blocklists = options) } },
         )
         setContent {
             val status by AppState.snapshot.collectAsStateWithLifecycle()
@@ -289,6 +289,13 @@ class MainActivity : ComponentActivity() {
                 AppState.update { it.copy(updateState = UpdateState.FAILED) }
             }
         }
+    }
+
+    private fun testServers(servers: List<String>, exception: Boolean) {
+        val status = AppState.snapshot.value
+        if (!status.canDiagnose || status.fallbackTesting) return
+        ContextCompat.startForegroundService(this, Intent(this, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_TEST_FALLBACK)
+            .putExtra(DnsVpnService.EXTRA_SERVERS, servers.toTypedArray()).putExtra(DnsVpnService.EXTRA_EXCEPTION, exception))
     }
 
     private fun change(transform: (DnsSettings) -> DnsSettings) {

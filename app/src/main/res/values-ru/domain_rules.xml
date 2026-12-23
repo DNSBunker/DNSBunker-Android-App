@@ -1,0 +1,31 @@
+<resources>
+    <string name="rules_title">Правила для доменов</string>
+    <string name="rules_none">Блокируйте или разрешайте домены сами</string>
+    <string name="rules_summary">Заблокировано: %1$d · Разрешено: %2$d</string>
+    <string name="rules_body">При блокировке приложение спросит, нужно ли включить поддомены. Разрешённые домены всегда действуют вместе с ними. Если подходит несколько правил, применяется самое точное.</string>
+    <string name="rules_domain">Домен</string>
+    <string name="rules_block">Заблокировать</string>
+    <string name="rules_allow">Разрешить</string>
+    <string name="rules_subdomains">Заблокировать и поддомены?</string>
+    <string name="rules_subdomains_body">С поддоменами блокируются и адреса вроде www.%1$s. Иначе заблокирован только сам %1$s.</string>
+    <string name="rules_subdomains_yes">С поддоменами</string>
+    <string name="rules_subdomains_no">Только этот домен</string>
+    <string name="rules_alone">Без поддоменов</string>
+    <string name="rules_domain_invalid">Введите полное имя публичного домена, например example.org.</string>
+    <string name="rules_choose">Сначала выберите для этого домена «Заблокировать» или «Разрешить».</string>
+    <string name="rules_full">Больше %1$d доменов в списке можно только в режиме эксперта. Он находится в разделе «Свои списки блокировки».</string>
+    <string name="rules_blocked">Заблокированные домены</string>
+    <string name="rules_allowed">Разрешённые домены</string>
+    <string name="rules_server">DNS-сервер для разрешённых доменов</string>
+    <string name="rules_server_body">DNSBunker фильтрует на своём сервере, поэтому разрешённые домены приложение должно запрашивать в другом месте. Где именно, решаете вы.</string>
+    <string name="rules_server_own">Свой сервер</string>
+    <string name="rules_server_own_body">Укажите любой зашифрованный DNS-сервер без фильтрации.</string>
+    <string name="rules_server_operator">Оператор видит ваши запросы к этим доменам. Порядок алфавитный и не является рекомендацией. DNSBunker не отвечает за сторонние серверы.</string>
+    <string name="rules_server_network_body">Запросы к разрешённым доменам идут без шифрования через DNS вашей сети, где их можно прочитать или изменить. Все остальные запросы остаются у DNSBunker.</string>
+    <string name="rules_server_missing">Выберите DNS-сервер для разрешённых доменов. До этого они важнее только ваших списков блокировки, а DNSBunker продолжит их блокировать.</string>
+    <string name="rule_allowed">Ваше правило для %1$s разрешает этот домен. Android может ещё несколько минут помнить старый ответ.</string>
+    <string name="rule_blocked">Ваше правило для %1$s блокирует этот домен.</string>
+    <string name="rule_remove">Удалить правило</string>
+    <string name="category_own">Своё правило</string>
+    <string name="blocked_apps">Недавно запрашивали: %1$s</string>
+</resources>

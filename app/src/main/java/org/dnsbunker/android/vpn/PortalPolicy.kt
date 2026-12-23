@@ -13,7 +13,8 @@ internal object PortalPolicy {
         exemptSsids = emptySet(),
         allowLocalPlaintext = false,
         allowBypass = false,
-        fallbackMode = FallbackMode.KILLSWITCH
+        fallbackMode = FallbackMode.KILLSWITCH,
+        domainRules = settings.domainRules.copy(server = null)
     )
 
     fun permit(wifi: Boolean, captive: Boolean, locked: Boolean, enabled: Boolean, expired: Boolean) =

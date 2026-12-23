@@ -15,4 +15,5 @@
     <string name="stats_persist_error">Не удалось обновить зашифрованное хранилище. Повторите удаление сохранённых данных.</string>
     <string name="stats_persist_delete">Удалить сохранённую статистику</string>
     <string name="stats_persist_unsupported">Для зашифрованного хранения требуется Android 6 или новее.</string>
+    <string name="advanced_stats_own">Свои правила и списки</string>
 </resources>

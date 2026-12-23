@@ -119,7 +119,7 @@ class FallbackAuditTest {
  @Test fun `fresh cache hits skip the network and stale ones answer while the server stalls`() = runBlocking {
   val controller=Robolectric.buildService(DnsVpnService::class.java).create()
   val slow=Fake("DoH/2 · IP"){delay(4_000);answer(it)}
-  val client=DnsClient(controller.get(),null,DnsSettings(),transportOverride=listOf(slow))
+  val client=DnsClient(controller.get(),null,DnsSettings(dnsBooster=false),transportOverride=listOf(slow))
   try {
    DnsCache.clear()
    val q=DnsWire.healthQuery();val now=android.os.SystemClock.elapsedRealtime()

@@ -1,0 +1,31 @@
+<resources>
+    <string name="rules_title">Domain rules</string>
+    <string name="rules_none">Block or allow domains yourself</string>
+    <string name="rules_summary">Blocked: %1$d · Allowed: %2$d</string>
+    <string name="rules_body">When you block a domain, the app asks whether you mean its subdomains too. Allowed domains always include them. If several rules match, the most specific one applies.</string>
+    <string name="rules_domain">Domain</string>
+    <string name="rules_block">Block</string>
+    <string name="rules_allow">Allow</string>
+    <string name="rules_subdomains">Block subdomains too?</string>
+    <string name="rules_subdomains_body">With subdomains, you also block addresses such as www.%1$s. Otherwise, only %1$s itself is blocked.</string>
+    <string name="rules_subdomains_yes">With subdomains</string>
+    <string name="rules_subdomains_no">Only this domain</string>
+    <string name="rules_alone">Without subdomains</string>
+    <string name="rules_domain_invalid">Enter a full public domain, such as example.org.</string>
+    <string name="rules_choose">Choose “Block” or “Allow” for this domain first.</string>
+    <string name="rules_full">Only expert mode allows more than %1$d domains per list. You will find it under your own blocklists.</string>
+    <string name="rules_blocked">Blocked domains</string>
+    <string name="rules_allowed">Allowed domains</string>
+    <string name="rules_server">DNS server for allowed domains</string>
+    <string name="rules_server_body">DNSBunker filters on its own server, so the app has to look up allowed domains elsewhere. You decide where.</string>
+    <string name="rules_server_own">Your own server</string>
+    <string name="rules_server_own_body">Enter any encrypted DNS server that does not filter.</string>
+    <string name="rules_server_operator">The operator sees your queries for these domains. The order is alphabetical and not a recommendation. DNSBunker is not responsible for third-party servers.</string>
+    <string name="rules_server_network_body">Queries for allowed domains go unencrypted to your network’s DNS, where they can be read or changed. All other queries stay with DNSBunker.</string>
+    <string name="rules_server_missing">Choose a DNS server for allowed domains. Until then, they only override your own blocklists, and DNSBunker keeps blocking them.</string>
+    <string name="rule_allowed">Your rule for %1$s allows this domain. Android may keep the old answer for a few minutes.</string>
+    <string name="rule_blocked">Your rule for %1$s blocks this domain.</string>
+    <string name="rule_remove">Remove rule</string>
+    <string name="category_own">Your rule</string>
+    <string name="blocked_apps">Recently requested by: %1$s</string>
+</resources>

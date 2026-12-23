@@ -1,0 +1,51 @@
+<resources>
+    <string name="blocklists_title">Eigene Blocklisten</string>
+    <string name="blocklists_none">Weitere Blocklisten einbinden</string>
+    <string name="blocklists_summary">Listen: %1$d · Regeln: %2$s</string>
+    <string name="blocklists_body">Die App sperrt alle Domains auf diesen Listen, zusätzlich zum Filter von DNSBunker. Geprüft wird auf deinem Gerät. Deine Domain-Regeln gehen vor.</string>
+    <string name="blocklists_add">Liste hinzufügen</string>
+    <string name="blocklists_address">Adresse der Liste</string>
+    <string name="blocklists_file">Datei wählen</string>
+    <string name="blocklists_format">Es zählen nur DNS-Regeln im Format von AdBlock und AdGuard: ||example.org^ und Ausnahmen mit @@. Kommentare, Hosts-Dateien, einfache Domainlisten und Regeln für Werbeblocker im Browser überspringt die App.</string>
+    <string name="blocklists_loading">Wird geladen… Regeln bisher: %1$s</string>
+    <string name="blocklists_yours">Deine Listen</string>
+    <string name="blocklists_usage">%1$s von höchstens %2$s Regeln belegt</string>
+    <string name="blocklists_rules">Regeln: %1$s · Stand: %2$s</string>
+    <string name="blocklists_skipped">Übersprungene Zeilen ohne passende DNS-Regel: %1$s</string>
+    <string name="blocklists_from_file">Aus einer Datei. Automatisch aktualisiert die App nur Listen mit einer Adresse.</string>
+    <string name="blocklists_replace">Neue Datei wählen</string>
+    <string name="blocklists_refresh">Jetzt aktualisieren</string>
+    <string name="blocklists_remove_body">Domains, die nur auf dieser Liste stehen, sind danach wieder erreichbar.</string>
+    <string name="blocklists_auto">Automatisch aktualisieren</string>
+    <string name="blocklists_auto_body">So oft sucht die App bei eingeschaltetem Schutz nach neuen Fassungen. Unveränderte Listen lädt sie nach Möglichkeit nicht noch einmal.</string>
+    <string name="blocklists_never">Nie</string>
+    <string name="blocklists_unmetered">Nur im WLAN</string>
+    <string name="blocklists_unmetered_body">Im Mobilfunk und in Netzen mit Datenlimit wartet die App.</string>
+    <string name="expert_title">Expertenmodus</string>
+    <string name="expert_body">Hebt alle Grenzen auf. Normal sind höchstens %1$s Regeln, %2$d Listen, %3$d MB pro Liste und je %4$d eigene gesperrte und erlaubte Domains.</string>
+    <string name="expert_question">Wirklich alle Grenzen aufheben?</string>
+    <string name="expert_warning">Die Grenzen verhindern Probleme, deren Ursache später schwer zu finden ist.\n\nStabilität: Alle Regeln liegen im Arbeitsspeicher, etwa 8 MB je Million, beim Aktualisieren vorübergehend ein Vielfaches. *Wird der Speicher knapp, beendet Android die App. Bis sie wieder läuft, bist du ungeschützt oder offline.*\n\nAkku und Datenvolumen: Große Listen haben schnell 20 MB und mehr. Jede neue Fassung lädt und verarbeitet dein Gerät komplett, bei mehreren Listen also mehrmals am Tag.\n\nGeschwindigkeit: Nach jedem Start müssen erst alle Listen geladen sein, bevor eine App eine Antwort bekommt. Bei Millionen Regeln kann das auf älteren Geräten spürbar dauern.\n\nFehlalarme: Mit jeder Liste steigt das Risiko, dass etwas gesperrt wird, das du brauchst. *Apps und Websites funktionieren dann ohne verständliche Fehlermeldung nicht mehr.* DNSBunker filtert schon mit HaGeZi Pro und TIF, weitere große Listen bringen oft wenig.\n\n*Schalte den Modus nur ein, wenn du solche Probleme selbst erkennen und beheben kannst.*</string>
+    <string name="expert_confirm">Grenzen aufheben</string>
+    <string name="expert_locked">Zum Ausschalten müssen deine Listen und Domain-Regeln wieder in die normalen Grenzen passen. Entferne zuerst etwas.</string>
+    <string name="category_list">Eigene Blockliste</string>
+    <string name="blocked_by_list">Gesperrt durch: %1$s</string>
+    <string name="blocklist_problem_address">Gib eine Adresse ein, die mit https:// beginnt und direkt zur Liste führt.</string>
+    <string name="blocklist_problem_duplicate">Diese Liste hast du schon.</string>
+    <string name="blocklist_problem_lists">Mehr als %1$d Listen erlaubt nur der Expertenmodus.</string>
+    <string name="blocklist_problem_unreachable">Laden fehlgeschlagen. Prüf die Adresse und deine Verbindung.</string>
+    <string name="blocklist_problem_unreadable">Die Datei ließ sich nicht lesen.</string>
+    <string name="blocklist_problem_format">Darin steht keine DNS-Regel im Format von AdBlock oder AdGuard.</string>
+    <string name="blocklist_problem_rules">Damit wären es mehr als %1$s Regeln. Nimm eine kleinere Liste, entferne eine andere oder schalte den Expertenmodus ein.</string>
+    <string name="blocklist_problem_size">Mehr als %1$d MB pro Liste erlaubt nur der Expertenmodus.</string>
+    <string name="blocklist_problem_memory">Für diese Liste reicht der Arbeitsspeicher deines Geräts nicht.</string>
+    <string name="blocklist_problem_storage">Speichern fehlgeschlagen. Vielleicht ist dein Gerät voll.</string>
+    <string name="blocklist_kept">Die bisherige Fassung gilt weiter.</string>
+    <plurals name="blocklists_hours">
+        <item quantity="one">%d Stunde</item>
+        <item quantity="other">%d Stunden</item>
+    </plurals>
+    <plurals name="blocklists_days">
+        <item quantity="one">%d Tag</item>
+        <item quantity="other">%d Tage</item>
+    </plurals>
+</resources>

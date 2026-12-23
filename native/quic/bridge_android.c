@@ -37,7 +37,7 @@ JNIEXPORT void JNICALL Java_org_dnsbunker_android_core_NativeQuic_nativeClose(JN
 #include <pthread.h>
 static JavaVM* bridge_vm;
 static jclass full_class;
-static jmethodID protect_method, dns_method, closed_method;
+static jmethodID protect_method, dns_method, closed_method, check_method;
 static pthread_mutex_t bridge_lock=PTHREAD_MUTEX_INITIALIZER;
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm,void* reserved){bridge_vm=vm;return JNI_VERSION_1_6;}
 static pthread_key_t bridge_key;
@@ -62,18 +62,27 @@ void bridge_closed(long long token){JNIEnv* e=bridge_env();if(!e||!full_class)re
  (*e)->CallStaticVoidMethod(e,full_class,closed_method,(jlong)token);
  if((*e)->ExceptionCheck(e))(*e)->ExceptionClear(e);
 }
-int bridge_dns(long long token,void* data,int n,int udp,int port,void* output){JNIEnv* e=bridge_env();if(!e||!full_class)return 0;
- int count=0;jbyteArray q=(*e)->NewByteArray(e,n);if(q){(*e)->SetByteArrayRegion(e,q,0,n,data);
- jbyteArray answer=(*e)->CallStaticObjectMethod(e,full_class,dns_method,(jlong)token,q,(jboolean)udp,(jint)port);(*e)->DeleteLocalRef(e,q);
- if(!(*e)->ExceptionCheck(e)&&answer){count=(*e)->GetArrayLength(e,answer);if(count>=12&&count<=65535)(*e)->GetByteArrayRegion(e,answer,0,count,output);else count=0;(*e)->DeleteLocalRef(e,answer);}}
- if((*e)->ExceptionCheck(e)){(*e)->ExceptionClear(e);count=0;}return count;
+static jbyteArray bridge_bytes(JNIEnv* e,void* data,int n){jbyteArray array=(*e)->NewByteArray(e,n);if(array)(*e)->SetByteArrayRegion(e,array,0,n,data);return array;}
+static void bridge_free(JNIEnv* e,jobject ref){if(ref)(*e)->DeleteLocalRef(e,ref);}
+int bridge_check(long long token,int udp,void* app,int app_port,void* target,int target_port,int length){JNIEnv* e=bridge_env();if(!e||!full_class)return BRIDGE_UNKNOWN;
+ jint verdict=BRIDGE_UNKNOWN;jbyteArray from=bridge_bytes(e,app,length),to=from?bridge_bytes(e,target,length):NULL;
+ if(to)verdict=(*e)->CallStaticIntMethod(e,full_class,check_method,(jlong)token,(jboolean)udp,from,(jint)app_port,to,(jint)target_port);
+ if((*e)->ExceptionCheck(e)){(*e)->ExceptionClear(e);verdict=BRIDGE_UNKNOWN;}
+ bridge_free(e,to);bridge_free(e,from);return verdict;
 }
-JNIEXPORT jboolean JNICALL Java_org_dnsbunker_android_core_NativeFullTunnel_nativeStart(JNIEnv* e,jclass cls,jlong token,jint mtu,jint fd){
+int bridge_dns(long long token,void* data,int n,int udp,void* app,int app_port,void* server,int server_port,int length,void* output){JNIEnv* e=bridge_env();if(!e||!full_class)return 0;
+ int count=0;jbyteArray answer=NULL,q=bridge_bytes(e,data,n),from=q?bridge_bytes(e,app,length):NULL,to=from?bridge_bytes(e,server,length):NULL;
+ if(to)answer=(*e)->CallStaticObjectMethod(e,full_class,dns_method,(jlong)token,q,(jboolean)udp,from,(jint)app_port,to,(jint)server_port);
+ if(!(*e)->ExceptionCheck(e)&&answer){count=(*e)->GetArrayLength(e,answer);if(count>=12&&count<=65535)(*e)->GetByteArrayRegion(e,answer,0,count,output);else count=0;}
+ if((*e)->ExceptionCheck(e)){(*e)->ExceptionClear(e);count=0;}
+ bridge_free(e,answer);bridge_free(e,to);bridge_free(e,from);bridge_free(e,q);return count;
+}
+JNIEXPORT jboolean JNICALL Java_org_dnsbunker_android_core_NativeFullTunnel_nativeStart(JNIEnv* e,jclass cls,jlong token,jint mtu,jint fd,jboolean guarded,jboolean intercept){
  pthread_mutex_lock(&bridge_lock);
- if(!full_class){full_class=(*e)->NewGlobalRef(e,cls);protect_method=(*e)->GetStaticMethodID(e,cls,"protectSocket","(JI)Z");dns_method=(*e)->GetStaticMethodID(e,cls,"resolveDns","(J[BZI)[B");closed_method=(*e)->GetStaticMethodID(e,cls,"tunnelClosed","(J)V");}
+ if(!full_class){full_class=(*e)->NewGlobalRef(e,cls);protect_method=(*e)->GetStaticMethodID(e,cls,"protectSocket","(JI)Z");dns_method=(*e)->GetStaticMethodID(e,cls,"resolveDns","(J[BZ[BI[BI)[B");closed_method=(*e)->GetStaticMethodID(e,cls,"tunnelClosed","(J)V");check_method=(*e)->GetStaticMethodID(e,cls,"checkConnection","(JZ[BI[BI)I");}
  if((*e)->ExceptionCheck(e))(*e)->ExceptionClear(e);
  pthread_mutex_unlock(&bridge_lock);
- if(!full_class||!protect_method||!dns_method||!closed_method){if(fd>=0)close(fd);return JNI_FALSE;}
- return dnsbunker_full_start(token,mtu,fd)?JNI_TRUE:JNI_FALSE;
+ if(!full_class||!protect_method||!dns_method||!closed_method||!check_method){if(fd>=0)close(fd);return JNI_FALSE;}
+ return dnsbunker_full_start(token,mtu,fd,guarded,intercept)?JNI_TRUE:JNI_FALSE;
 }
 JNIEXPORT void JNICALL Java_org_dnsbunker_android_core_NativeFullTunnel_nativeStop(JNIEnv* e,jclass cls,jlong token){dnsbunker_full_stop(token);}

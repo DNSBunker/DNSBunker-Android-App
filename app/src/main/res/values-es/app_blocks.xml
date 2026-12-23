@@ -1,0 +1,25 @@
+<resources>
+    <string name="blocked_by_app">Por app</string>
+    <string name="blocked_by_domain">Por dominio</string>
+    <string name="blocked_app_domains">Dominios: %1$d</string>
+    <string name="blocked_by_app_rule">Has bloqueado la app que hizo la consulta. Por eso DNSBunker no ha buscado este dominio.</string>
+    <string name="category_app">Bloqueo de app</string>
+    <string name="app_blocks_title">Bloquear apps</string>
+    <string name="app_blocks_none">No hay ninguna app bloqueada.</string>
+    <string name="app_blocks_summary">Bloqueadas: %1$d con Wi-Fi, %2$d con datos móviles</string>
+    <string name="app_blocks_body">Toca el icono de Wi-Fi o de datos móviles para bloquear ahí una app. Las apps bloqueadas no tienen ahí ningún acceso a la red. Para ello, el tráfico de todas las apps pasa por DNSBunker en tu dispositivo, lo que gasta algo más de batería. Con DNSBunker desactivado, los bloqueos no se aplican. Toca «Listo» para guardar.</string>
+    <string name="app_blocks_resting">Las apps bloqueadas también siguen sin conexión durante una pausa y en las redes Wi-Fi excluidas.</string>
+    <string name="app_blocks_local">Bloquear también en la red local</string>
+    <string name="app_blocks_local_body">Las apps bloqueadas tampoco podrán acceder a impresoras, televisores ni al router. Desactívalo si otras apps tienen problemas con los dispositivos de tu red.</string>
+    <string name="app_block_system_title">¿Bloquear una app del sistema?</string>
+    <string name="app_block_system_body">*Solo para expertos:* «%1$s» es una app del sistema. *Sin acceso a la red pueden fallar funciones del dispositivo*, como notificaciones, actualizaciones o inicios de sesión, también en otras apps. Quita el bloqueo si algo deja de funcionar.</string>
+    <string name="app_block_system_confirm">Bloquear igualmente</string>
+    <string name="filter_blocked">Solo bloqueadas (%1$d)</string>
+    <string name="app_block_wifi">Bloquear %1$s con Wi-Fi</string>
+    <string name="app_block_mobile">Bloquear %1$s con datos móviles</string>
+    <string name="app_blocked">Bloqueada</string>
+    <string name="app_blocked_wifi">Bloqueada con Wi-Fi</string>
+    <string name="app_blocked_mobile">Bloqueada con datos móviles</string>
+    <string name="app_excluded">Excluida, omite DNSBunker</string>
+    <string name="bypass_suspended">Queda en suspenso mientras haya apps bloqueadas.</string>
+</resources>

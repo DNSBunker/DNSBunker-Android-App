@@ -3,6 +3,7 @@ package org.dnsbunker.android.vpn
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import org.dnsbunker.android.core.DnsSettings
+import org.dnsbunker.android.core.DomainRules
 import org.dnsbunker.android.core.FallbackMode
 import org.junit.Assert.*
 import org.junit.Test
@@ -47,12 +48,18 @@ class PortalPolicyTest {
 
     @Test fun spoofedWifiNameCannotEnableRouterDnsOrSystemFallbackDuringSignIn() {
         val saved = DnsSettings(exemptSsids = setOf("Home"), trustedLocalDnsSsids = setOf("Home"),
-            allowLocalPlaintext = true, allowBypass = true, fallbackMode = FallbackMode.SYSTEM)
+            allowLocalPlaintext = true, allowBypass = true, fallbackMode = FallbackMode.SYSTEM,
+            domainRules = DomainRules(setOf("allowed.example"), setOf("blocked.example"), "tls://dns.example"))
         val restricted = PortalPolicy.restrict(saved)
         assertTrue(restricted.exemptSsids.isEmpty())
         assertFalse(restricted.allowLocalPlaintext)
         assertFalse(restricted.allowBypass)
         assertEquals(FallbackMode.KILLSWITCH, restricted.effectiveFallbackMode)
+        assertNull(restricted.exceptionServer)
+        val network = saved.copy(domainRules = saved.domainRules.copy(server = DomainRules.NETWORK))
+        assertTrue(network.answersExceptions)
+        assertFalse(PortalPolicy.restrict(network).answersExceptions)
+        assertEquals(saved.domainRules.blocked, restricted.domainRules.blocked)
         assertEquals(FallbackMode.SYSTEM, saved.effectiveFallbackMode)
         assertTrue(saved.allowLocalPlaintext)
     }

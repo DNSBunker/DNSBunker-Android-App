@@ -4,6 +4,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.VpnService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.DatagramPacket
@@ -17,6 +18,10 @@ class LocalSplitDns(
     private val service: VpnService,
     private val network: Network,
 ) {
+    private companion object {
+        val dispatcher = Dispatchers.IO.limitedParallelism(64)
+    }
+
     private fun localAddress(address: InetAddress): Boolean {
         if (address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress) return true
         if (address is Inet6Address) return (address.address[0].toInt() and 0xfe) == 0xfc
@@ -30,13 +35,14 @@ class LocalSplitDns(
         return false
     }
 
-    suspend fun resolve(question: ByteArray, privateOnly: Boolean = true): ByteArray = withContext(Dispatchers.IO) {
+    suspend fun resolve(question: ByteArray, privateOnly: Boolean = true): ByteArray = withContext(dispatcher) {
         val connectivity = service.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val servers = connectivity.getLinkProperties(network)?.dnsServers.orEmpty()
             .filter { !privateOnly || localAddress(it) }
         if (servers.isEmpty()) throw IOException("No trusted private network DNS server")
         var lastFailure: IOException? = null
         for (server in servers) {
+            ensureActive()
             val socket = DatagramSocket(null)
             try {
                 socket.bind(InetSocketAddress(0))

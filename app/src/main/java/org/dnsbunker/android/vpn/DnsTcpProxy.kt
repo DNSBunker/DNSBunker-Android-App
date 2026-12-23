@@ -12,7 +12,7 @@ import java.security.SecureRandom
 
 class DnsTcpProxy(
     private val scope: CoroutineScope,
-    private val resolve: suspend (ByteArray) -> ByteArray,
+    private val resolve: suspend DnsTcpSegment.(ByteArray) -> ByteArray,
     private val transmit: suspend (ByteArray) -> Unit,
     private val onIoFailure: (Exception) -> Unit = {},
 ) {
@@ -68,7 +68,7 @@ class DnsTcpProxy(
             }
             if ((packet.flags and DnsTcpPacket.SYN) != 0) {
                 if(sessions[key]?.completed==true)sessions.remove(key)
-                if(sessions.size>=MAX_SESSIONS)(sessions.entries.firstOrNull {it.value.completed} ?: sessions.entries.firstOrNull {!it.value.established})?.key?.let {sessions.remove(it)}
+                if(sessions.size>=MAX_SESSIONS&&key !in sessions)makeRoom(now)
                 val existing = sessions[key]
                 if (existing != null && !existing.established &&
                     packet.sequence == inc(existing.expectedClient, -1)
@@ -156,6 +156,18 @@ class DnsTcpProxy(
         }
     }
 
+    private suspend fun makeRoom(now: Long) {
+        val entries = sessions.entries
+        val (key, session) = entries.firstOrNull { it.value.serverFinished }
+            ?: entries.firstOrNull { !it.value.established }
+            ?: entries.firstOrNull { !it.value.dispatched }
+            ?: entries.firstOrNull { now - it.value.touchedAt > HANDSHAKE_NANOS }
+            ?: return
+        sessions.remove(key)
+        if (session.established && !session.serverFinished)
+            send(session, session.nextServer, session.expectedClient, DnsTcpPacket.RST or DnsTcpPacket.ACK)
+    }
+
     private fun complete(key:Key,session:Session) {
         if(session.completed)return
         session.completed=true
@@ -173,7 +185,7 @@ class DnsTcpProxy(
 
     private suspend fun resolveAndSend(key: Key, session: Session, query: ByteArray) {
         val result = try {
-            resolve(query)
+            session.first.resolve(query)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

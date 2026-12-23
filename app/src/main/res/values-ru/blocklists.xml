@@ -1,0 +1,55 @@
+<resources>
+    <string name="blocklists_title">Свои списки блокировки</string>
+    <string name="blocklists_none">Подключите дополнительные списки блокировки</string>
+    <string name="blocklists_summary">Списков: %1$d · Правил: %2$s</string>
+    <string name="blocklists_body">Приложение блокирует все домены из этих списков в дополнение к фильтру DNSBunker. Проверка идёт на вашем устройстве. Ваши правила для доменов важнее.</string>
+    <string name="blocklists_add">Добавить список</string>
+    <string name="blocklists_address">Адрес списка</string>
+    <string name="blocklists_file">Выбрать файл</string>
+    <string name="blocklists_format">Учитываются только DNS-правила в формате AdBlock и AdGuard: ||example.org^ и исключения с @@. Комментарии, файлы hosts, простые списки доменов и правила для блокировщиков рекламы в браузере приложение пропускает.</string>
+    <string name="blocklists_loading">Загрузка… Правил пока: %1$s</string>
+    <string name="blocklists_yours">Ваши списки</string>
+    <string name="blocklists_usage">Занято %1$s из %2$s правил</string>
+    <string name="blocklists_rules">Правил: %1$s · Состояние на %2$s</string>
+    <string name="blocklists_skipped">Пропущено строк без подходящего DNS-правила: %1$s</string>
+    <string name="blocklists_from_file">Из файла. Автоматически приложение обновляет только списки с адресом.</string>
+    <string name="blocklists_replace">Выбрать новый файл</string>
+    <string name="blocklists_refresh">Обновить сейчас</string>
+    <string name="blocklists_remove_body">Домены, которые есть только в этом списке, снова станут доступны.</string>
+    <string name="blocklists_auto">Автоматическое обновление</string>
+    <string name="blocklists_auto_body">Как часто приложение ищет новые версии при включённой защите. Неизменённые списки оно по возможности не загружает повторно.</string>
+    <string name="blocklists_never">Никогда</string>
+    <string name="blocklists_unmetered">Только по Wi-Fi</string>
+    <string name="blocklists_unmetered_body">В мобильной сети и в сетях с лимитом трафика приложение ждёт.</string>
+    <string name="expert_title">Режим эксперта</string>
+    <string name="expert_body">Снимает все ограничения. Обычно можно не более %1$s правил, %2$d списков, %3$d МБ на список и по %4$d своих заблокированных и разрешённых доменов.</string>
+    <string name="expert_question">Точно снять все ограничения?</string>
+    <string name="expert_warning">Ограничения предотвращают проблемы, причину которых потом трудно найти.\n\nСтабильность: все правила хранятся в оперативной памяти, около 8 МБ на миллион, а при обновлении ненадолго в несколько раз больше. *Если памяти не хватает, Android завершает приложение. Пока оно не запустится снова, вы остаётесь без защиты или без сети.*\n\nБатарея и трафик: большие списки легко занимают 20 МБ и больше. Каждую новую версию устройство загружает и обрабатывает целиком, а если списков несколько, то несколько раз в день.\n\nСкорость: после каждого запуска приложения получают ответы только тогда, когда загружены все списки. При миллионах правил на старых устройствах задержка может быть заметной.\n\nЛожные срабатывания: с каждым списком растёт риск заблокировать что-то нужное. *Приложения и сайты тогда перестают работать без понятного сообщения об ошибке.* DNSBunker уже фильтрует по HaGeZi Pro и TIF, поэтому другие большие списки часто мало что дают.\n\n*Включайте этот режим, только если можете сами распознать и устранить такие проблемы.*</string>
+    <string name="expert_confirm">Снять ограничения</string>
+    <string name="expert_locked">Чтобы отключить режим, ваши списки и правила для доменов должны снова уложиться в обычные ограничения. Сначала удалите лишнее.</string>
+    <string name="category_list">Свой список</string>
+    <string name="blocked_by_list">Заблокировано списком: %1$s</string>
+    <string name="blocklist_problem_address">Введите адрес, который начинается с https:// и ведёт прямо к списку.</string>
+    <string name="blocklist_problem_duplicate">Этот список уже добавлен.</string>
+    <string name="blocklist_problem_lists">Больше %1$d списков можно только в режиме эксперта.</string>
+    <string name="blocklist_problem_unreachable">Не удалось загрузить. Проверьте адрес и подключение.</string>
+    <string name="blocklist_problem_unreadable">Не удалось прочитать файл.</string>
+    <string name="blocklist_problem_format">В нём нет DNS-правил в формате AdBlock или AdGuard.</string>
+    <string name="blocklist_problem_rules">Правил стало бы больше %1$s. Возьмите список поменьше, удалите другой или включите режим эксперта.</string>
+    <string name="blocklist_problem_size">Больше %1$d МБ на список можно только в режиме эксперта.</string>
+    <string name="blocklist_problem_memory">На устройстве не хватает оперативной памяти для этого списка.</string>
+    <string name="blocklist_problem_storage">Не удалось сохранить. Возможно, на устройстве нет места.</string>
+    <string name="blocklist_kept">Прежняя версия продолжает действовать.</string>
+    <plurals name="blocklists_hours">
+        <item quantity="one">%d час</item>
+        <item quantity="few">%d часа</item>
+        <item quantity="many">%d часов</item>
+        <item quantity="other">%d часа</item>
+    </plurals>
+    <plurals name="blocklists_days">
+        <item quantity="one">%d день</item>
+        <item quantity="few">%d дня</item>
+        <item quantity="many">%d дней</item>
+        <item quantity="other">%d дня</item>
+    </plurals>
+</resources>

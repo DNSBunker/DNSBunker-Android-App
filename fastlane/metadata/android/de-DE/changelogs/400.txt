@@ -1,0 +1,11 @@
+- Eigene Blocklisten im AdBlock- und AdGuard-Format, mit automatischen Updates
+- Apps im WLAN oder Mobilfunk komplett vom Netz trennen
+- Domains sperren oder erlauben, mit oder ohne Subdomains
+- Freie Wahl des DNS-Servers für erlaubte Domains
+- Statistik: blockierte Domains je App
+- Umfassender Modus: schneller und sparsamer
+- DNS-Verstärker, schnelleres DNS over TLS und QUIC
+
+App-Statistik und App-Sperre ab Android 11.
+
+Direktes Update ab 0.3.9. Sonst neu installieren.

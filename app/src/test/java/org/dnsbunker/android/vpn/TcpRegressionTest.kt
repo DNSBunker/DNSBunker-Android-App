@@ -16,6 +16,10 @@ class TcpRegressionTest {
         if (version == 4) byteArrayOf(198.toByte(), 18, 0, 1) else ByteArray(16).apply { this[15] = 1 },
         port, 53, 0xffff_ffffL, 0, DnsTcpPacket.SYN, 65535, byteArrayOf())
     private fun parse(bytes: ByteArray) = DnsTcpPacket.parse(bytes, bytes.size)!!
+    private suspend fun connect(proxy: DnsTcpProxy, sent: List<ByteArray>, port: Int): DnsTcpSegment {
+        proxy.handle(syn(port = port))
+        return syn(port = port).copy(sequence = 0, acknowledgement = (parse(sent.last()).sequence + 1) and 0xffff_ffffL, flags = DnsTcpPacket.ACK).also { proxy.handle(it) }
+    }
     private fun frame(query: ByteArray) = byteArrayOf((query.size ushr 8).toByte(), query.size.toByte()) + query
 
     @Test fun `SYN retransmission preserves server sequence and wraps client sequence`() = runTest {
@@ -71,17 +75,21 @@ class TcpRegressionTest {
     @Test fun `session cap and invalid DNS frame length are enforced`() = runTest {
         val sent = mutableListOf<ByteArray>()
         val proxy = DnsTcpProxy(backgroundScope, { error("must not resolve") }, { sent.add(it) })
-        repeat(64) {
-            proxy.handle(syn(port = 42000 + it))
-            val synAck = parse(sent.last())
-            proxy.handle(syn(port = 42000 + it).copy(sequence = 0, acknowledgement = (synAck.sequence + 1) and 0xffff_ffffL, flags = DnsTcpPacket.ACK))
-        }
+        val clients = List(64) { connect(proxy, sent, 42000 + it) }
         val established = sent.size
         proxy.handle(syn(port = 43000))
-        assertEquals(established, sent.size)
-        val client = syn(); val server = (parse(sent.first()).sequence + 1) and 0xffff_ffffL
-        proxy.handle(client.copy(sequence = 0, acknowledgement = server, flags = DnsTcpPacket.ACK, payload = byteArrayOf(0, 1, 0)))
+        assertEquals("the oldest idle connection ends, the new one starts", listOf(DnsTcpPacket.RST or DnsTcpPacket.ACK to 42000, DnsTcpPacket.SYN or DnsTcpPacket.ACK to 43000),
+            sent.drop(established).map { parse(it).run { flags to destinationPort } })
+        proxy.handle(clients[1].copy(payload = byteArrayOf(0, 1, 0)))
         assertTrue(parse(sent.last()).flags and DnsTcpPacket.RST != 0)
+    }
+    @Test fun `connections with an open question keep their place`() = runTest {
+        val sent = mutableListOf<ByteArray>()
+        val proxy = DnsTcpProxy(backgroundScope, { kotlinx.coroutines.awaitCancellation() }, { sent.add(it) })
+        repeat(64) { proxy.handle(connect(proxy, sent, 42000 + it).copy(payload = frame(DnsWire.healthQuery()))) }
+        val before = sent.size
+        proxy.handle(syn(port = 43000))
+        assertEquals(before, sent.size)
     }
     @Test fun `two queries in one segment answer the first instead of resetting`() = runTest {
         val sent = mutableListOf<ByteArray>(); val asked = mutableListOf<ByteArray>()

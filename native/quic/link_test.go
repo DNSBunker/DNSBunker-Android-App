@@ -1,11 +1,16 @@
 package main
 
 import (
+	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
+	"time"
 
 	"gvisor.dev/gvisor/pkg/buffer"
 	"gvisor.dev/gvisor/pkg/tcpip"
 	"gvisor.dev/gvisor/pkg/tcpip/header"
+	"gvisor.dev/gvisor/pkg/tcpip/link/fdbased"
 	"gvisor.dev/gvisor/pkg/tcpip/stack"
 )
 
@@ -60,11 +65,31 @@ func TestDropInboundKeepsPingLocalAnswersAway(t *testing.T) {
 type countingLink struct {
 	stack.LinkEndpoint
 	writes int
+	full   bool
 }
 
 func (c *countingLink) WritePackets(pkts stack.PacketBufferList) (int, tcpip.Error) {
 	c.writes++
+	if c.full {
+		return 0, &tcpip.ErrWouldBlock{}
+	}
 	return pkts.Len(), nil
+}
+
+func TestFullQueueDropsPacketsInsteadOfWaiting(t *testing.T) {
+	child := &countingLink{full: true}
+	l := newTunLink(child, -1)
+	var list stack.PacketBufferList
+	list.PushBack(packet(ipv4(17, 40)))
+	defer list.DecRef()
+	_, err := l.WritePackets(list)
+	if _, dropped := err.(*tcpip.ErrNoBufferSpace); !dropped {
+		t.Fatalf("a full queue was reported as %v", err)
+	}
+	child.full = false
+	if n, err := l.WritePackets(list); n != 1 || err != nil {
+		t.Fatalf("the next packet was not sent: %d, %v", n, err)
+	}
 }
 
 func TestTunLinkRefusesWritesAfterClose(t *testing.T) {
@@ -82,4 +107,48 @@ func TestTunLinkRefusesWritesAfterClose(t *testing.T) {
 	}
 	l.closeFD()
 	list.DecRef()
+}
+
+type packetCounter struct{ seen atomic.Int64 }
+
+func (c *packetCounter) DeliverNetworkPacket(tcpip.NetworkProtocolNumber, *stack.PacketBuffer) {
+	c.seen.Add(1)
+}
+
+func (c *packetCounter) DeliverLinkPacket(tcpip.NetworkProtocolNumber, *stack.PacketBuffer) {}
+
+func TestDetachEndsReadingDuringAFlood(t *testing.T) {
+	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_DGRAM|syscall.SOCK_CLOEXEC, 0)
+	must(t, err)
+	defer syscall.Close(pair[1])
+	child, err := fdbased.New(&fdbased.Options{FDs: []int{pair[0]}, MTU: 1500, ProcessorsPerChannel: 1})
+	must(t, err)
+	l := newTunLink(child, pair[0])
+	received := &packetCounter{}
+	l.Attach(received)
+	var over atomic.Bool
+	var flood sync.WaitGroup
+	for range 4 {
+		flood.Go(func() {
+			for !over.Load() {
+				syscall.Write(pair[1], ipv4(6, 40))
+			}
+		})
+	}
+	for received.seen.Load() < 1000 {
+		time.Sleep(time.Millisecond)
+	}
+	ended := make(chan struct{})
+	go func() {
+		l.detach()
+		close(ended)
+	}()
+	finished(t, ended)
+	if _, err := syscall.Write(pair[1], ipv4(6, 40)); err == nil {
+		t.Error("the tunnel is still open")
+	}
+	over.Store(true)
+	flood.Wait()
+	l.closeFD()
+	l.detach()
 }

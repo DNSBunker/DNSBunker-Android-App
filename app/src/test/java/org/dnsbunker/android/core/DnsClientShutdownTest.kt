@@ -76,7 +76,7 @@ class DnsClientShutdownTest {
             }
             override fun close() = Unit
         }
-        val client = DnsClient(controller.get(), null, DnsSettings(), transportOverride = listOf(transport))
+        val client = DnsClient(controller.get(), null, DnsSettings(dnsBooster = false), transportOverride = listOf(transport))
         try {
             DnsCache.clear()
             val query = DnsWire.healthQuery()

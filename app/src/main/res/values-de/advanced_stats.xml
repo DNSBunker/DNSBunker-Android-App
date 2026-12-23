@@ -15,4 +15,5 @@
     <string name="stats_persist_error">Der verschlüsselte Speicher konnte nicht aktualisiert werden. Versuche erneut, die gespeicherten Werte zu löschen.</string>
     <string name="stats_persist_delete">Gespeicherte Statistik löschen</string>
     <string name="stats_persist_unsupported">Die verschlüsselte Speicherung erfordert Android 6 oder neuer.</string>
+    <string name="advanced_stats_own">Eigene Regeln und Listen</string>
 </resources>

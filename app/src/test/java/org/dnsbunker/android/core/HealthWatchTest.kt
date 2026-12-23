@@ -7,6 +7,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -25,6 +27,13 @@ class HealthWatchTest {
         assertEquals(3_000L, HealthWatch.interval(active = false, settling = true, interactive = false))
         assertEquals(10_000L, HealthWatch.interval(active = false, settling = false, interactive = true))
         assertEquals(60_000L, HealthWatch.interval(active = false, settling = false, interactive = false))
+    }
+
+    @Test fun aSleepingDeviceIsOnlyCheckedWhenThereIsAReason() {
+        assertFalse(HealthWatch.needed(steady = true, interactive = false, answered = false))
+        assertTrue(HealthWatch.needed(steady = true, interactive = true, answered = false))
+        assertTrue(HealthWatch.needed(steady = true, interactive = false, answered = true))
+        assertTrue(HealthWatch.needed(steady = false, interactive = false, answered = false))
     }
 
     @Test fun quietConnectionsUseTheFullInterval() = runTest {

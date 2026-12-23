@@ -13,9 +13,12 @@
 <li>Ein Schalter zum Einschalten, klarer Status und Live-Statistik: beantwortete und blockierte Anfragen, Filterkategorien (HaGeZi Pro und HaGeZi TIF) und Antwortzeiten.</li>
 <li>App- und WLAN-Ausnahmen. Bei Orbot, SOCKS5 und HTTP CONNECT pausieren WLAN-Ausnahmen, Router-DNS und direkte Netzbindung.</li>
 <li>Du wählst, was passiert, wenn DNSBunker nicht erreichbar ist: Killswitch (Voreinstellung), das DNS des Netzwerks oder eigene verschlüsselte Server (DoH, DoH/3, DoT, DoQ).</li>
-<li>Wählt pro Netz automatisch das schnellste und stabilste Protokoll und hält einen kleinen Antwort-Cache für wackelige Mobilfunkverbindungen.</li>
+<li>Wählt pro Netz automatisch das schnellste und stabilste Protokoll. Der DNS-Verstärker antwortet aus dem Cache und erneuert abgelaufene Antworten im Hintergrund.</li>
 <li>Pause für 5, 15 oder 60 Minuten. Die optionale WLAN-Anmeldehilfe erlaubt der System-Anmelde-App eine befristete Ausnahme.</li>
-<li>Optionale Liste zuletzt blockierter Domains mit Link zum Melden von Fehlalarmen.</li>
+<li>Optionale Liste zuletzt blockierter Domains mit Link zum Melden von Fehlalarmen. Ab Android 11 zeigt sie, bei welcher App welche Domains blockiert wurden.</li>
+<li>Apps im WLAN, im Mobilfunk oder überall komplett vom Netz trennen (ab Android 11).</li>
+<li>Eigene Domain-Regeln: Domains mit oder ohne Subdomains sperren oder über einen verschlüsselten DNS-Server deiner Wahl oder das DNS des Netzwerks erlauben.</li>
+<li>Eigene Blocklisten im AdBlock- und AdGuard-Format von einer Adresse oder aus einer Datei, mit automatischen Updates. Die Prüfung läuft auf deinem Gerät.</li>
 <li>Klare Hinweise, ob der DNSBunker-Server oder das Netz das Problem ist, und eine Anleitung, DNSBunker über Androids „Privates DNS“ ohne App-VPN zu nutzen.</li>
 <li>Lokale Namen wie nas.home.arpa gehen nie an den öffentlichen Resolver; Router-DNS lässt sich für vertrauenswürdige WLANs erlauben.</li>
 <li>Automatische Wiederherstellung nach Netzwechseln, Neustart nach Updates und Handy-Neustarts, Schnelleinstellungs-Kachel, dunkles Design und sechs Sprachen (Deutsch, Englisch, Französisch, Spanisch, Italienisch, Russisch).</li>
@@ -26,7 +29,7 @@
 <p><b>Datenschutz</b></p>
 <ul>
 <li>Keine Werbung, keine Tracker, keine Telemetrie, kein Konto.</li>
-<li>Domainlisten bleiben im Arbeitsspeicher. Ab Android 6 kannst du Zähler und Antwortzeiten verschlüsselt auf dem Gerät speichern. Ausschalten löscht gespeicherte Werte.</li>
+<li>Die Liste blockierter Domains bleibt im Arbeitsspeicher. Deine Domain-Regeln und Blocklisten werden nur auf dem Gerät gespeichert. Listen lädt die App von den Adressen, die du einträgst. Ab Android 6 kannst du Zähler und Antwortzeiten verschlüsselt auf dem Gerät speichern. Ausschalten löscht gespeicherte Werte.</li>
 <li>Android-Backups sind für die App deaktiviert.</li>
 </ul>
 
@@ -39,7 +42,7 @@
 <li>Beim Start ausführen: schaltet den Schutz nach einem Neustart wieder ein, wenn er vorher an war.</li>
 <li>Apps installieren: nur für geprüfte Updates von DNSBunker selbst. Du startest sie in der App. Ab Android 12 fragt Android dabei meist nicht noch einmal nach.</li>
 <li>Standort immer: optional, nur damit WLAN-Ausnahmen direkt nach einem Neustart greifen.</li>
-<li>Sichtbare Apps: für die Auswahl der App-Ausnahmen, auf Wunsch auch mit System-Apps. Die Liste verlässt nie dein Gerät.</li>
+<li>Sichtbare Apps: um Apps auszunehmen oder zu sperren, auf Wunsch auch System-Apps, und für die App-Namen in der Liste blockierter Domains. Diese Angaben verlassen nie dein Gerät.</li>
 </ul>
 
 <p>Apps mit eigenem verschlüsseltem DNS (zum Beispiel manche Browser) werden von keinem System-DNS-Schutz erfasst. Datenschutzerklärung: https://dnsbunker.org/privacy.html</p>

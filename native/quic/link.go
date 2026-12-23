@@ -36,7 +36,23 @@ func (l *tunLink) WritePackets(pkts stack.PacketBufferList) (int, tcpip.Error) {
 	if l.closed {
 		return 0, &tcpip.ErrClosedForSend{}
 	}
-	return l.Endpoint.WritePackets(pkts)
+	n, err := l.Endpoint.WritePackets(pkts)
+	if _, full := err.(*tcpip.ErrWouldBlock); full {
+		return n, &tcpip.ErrNoBufferSpace{}
+	}
+	return n, err
+}
+
+func (l *tunLink) detach() {
+	l.mu.Lock()
+	if !l.closed {
+		if null, err := syscall.Open("/dev/null", syscall.O_RDWR|syscall.O_CLOEXEC, 0); err == nil {
+			syscall.Dup3(null, l.fd, syscall.O_CLOEXEC)
+			syscall.Close(null)
+		}
+	}
+	l.mu.Unlock()
+	l.Attach(nil)
 }
 
 func (l *tunLink) closeFD() {

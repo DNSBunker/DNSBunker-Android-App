@@ -6,6 +6,7 @@ import android.os.Build
 class StatsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        Blocklists.load(this)
         if (Build.VERSION.SDK_INT < 23) return
         val preferences = getSharedPreferences("dnsbunker_preferences", MODE_PRIVATE)
         val enabled = preferences.getBoolean("advanced_stats", false)

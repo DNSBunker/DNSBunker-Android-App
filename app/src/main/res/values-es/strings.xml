@@ -42,7 +42,9 @@
     <string name="statistics_title">Estadísticas locales</string>
     <string name="failure_count">Errores</string>
     <string name="watchdog">Monitor de conexión</string>
-    <string name="statistics_body">Cuenta como bloqueada una respuesta que DNSBunker marca como bloqueada (HaGeZi Pro, HaGeZi TIF o la lista propia de DNSBunker). Un dominio que simplemente no existe no cuenta. Las consultas de comprobación de la app quedan excluidas.</string>
+    <string name="statistics_body">Cuenta como bloqueada una respuesta que DNSBunker marca como bloqueada (HaGeZi Pro, HaGeZi TIF o la lista propia de DNSBunker). Un dominio que simplemente no existe no cuenta. Los dominios que bloquean tus propias reglas también cuentan. Las consultas de comprobación de la app quedan excluidas.</string>
+    <string name="booster_title">Acelerador de DNS</string>
+    <string name="booster_body">Usa al instante las respuestas caducadas hace dos minutos como máximo y las renueva en segundo plano, así las páginas cargan más rápido. Si un servidor cambia de dirección, las apps pueden notarlo hasta dos minutos después.</string>
     <string name="padding_title">Rellenar consultas DNS</string>
     <string name="padding_body">El relleno EDNS ajusta las consultas a bloques de 128 bytes. No oculta los nombres de dominio.</string>
     <string name="watchdog_body">Comprobar el DNS periódicamente e intentar restablecerlo si falla la conexión.</string>
@@ -96,7 +98,7 @@
     <string name="privacy_policy">Política de privacidad</string>
     <string name="terms">Condiciones de uso</string>
     <string name="app_privacy_title">Privacidad en esta app</string>
-    <string name="app_privacy_body">DNSBunker recibe la consulta DNS y ve tu IP pública para resolverla. La conexión está cifrada. La política oficial enlazada describe el tratamiento del servicio. La app no envía telemetría. Los ajustes se guardan en este dispositivo. Los contadores de sesión, el gráfico de dos horas y la lista opcional de dominios bloqueados permanecen en memoria hasta restablecerlos o hasta que termine el proceso. Con tu permiso, la app guarda cifrados en este dispositivo los contadores y tiempos de respuesta de las estadísticas avanzadas para conservarlos tras reiniciar. Las estadísticas guardadas no incluyen nombres de dominio. Desactivar el almacenamiento borra estos datos. Los nombres Wi-Fi solo se guardan para reglas explícitas. Las copias de Android están desactivadas. El DNS opcional del router requiere permiso aparte y usa UDP local sin cifrar. Las apps excluidas se guardan solo en el dispositivo. Si el DNS cifrado falla, la app puede consultar dnsbunker.org mediante el DNS de la red y cargar un aviso de estado desde dnsbunker.org. Las respuestas recientes se guardan brevemente en la memoria para que las páginas carguen más rápido. Esta caché se borra al detener la protección. Tu red no puede leer las consultas cifradas para DNSBunker. Si activas el DNS del sistema como respaldo o el DNS local del router, la red podrá leer esas consultas.</string>
+    <string name="app_privacy_body">DNSBunker recibe la consulta DNS y ve tu IP pública para resolverla. La conexión está cifrada. La política oficial enlazada describe el tratamiento del servicio. La app no envía telemetría. Los ajustes se guardan en este dispositivo. Los contadores de sesión, el gráfico de dos horas y la lista opcional de dominios bloqueados, con los nombres de las apps que los solicitaron, permanecen en memoria hasta restablecerlos o hasta que termine el proceso. Con tu permiso, la app guarda cifrados en este dispositivo los contadores y tiempos de respuesta de las estadísticas avanzadas para conservarlos tras reiniciar. Las estadísticas guardadas no incluyen nombres de dominio. Desactivar el almacenamiento borra estos datos. Los nombres Wi-Fi solo se guardan para reglas explícitas. Las copias de Android están desactivadas. El DNS opcional del router requiere permiso aparte y usa UDP local sin cifrar. Las apps excluidas, las apps bloqueadas y tus reglas de dominios se guardan solo en el dispositivo. La app descarga las listas de bloqueo de las direcciones que indiques, cuyos operadores ven tu IP pública. Solo se guardan y comprueban en el dispositivo. El servidor DNS cifrado que elijas para los dominios permitidos recibe esas consultas y ve tu IP pública. Si el DNS cifrado falla, la app puede consultar dnsbunker.org mediante el DNS de la red y cargar un aviso de estado desde dnsbunker.org. Las respuestas recientes se guardan brevemente en la memoria para que las páginas carguen más rápido. Esta caché se borra al detener la protección. Tu red no puede leer las consultas cifradas para DNSBunker. Si activas el DNS del sistema como respaldo, el DNS de tu red para los dominios permitidos o el DNS local del router, la red podrá leer esas consultas.</string>
     <string name="reset_statistics">Restablecer estadísticas</string>
     <string name="reset_title">¿Borrar las estadísticas locales?</string>
     <string name="reset_body">Se borrarán los contadores, el gráfico, la lista de bloqueos recientes y todas las estadísticas avanzadas guardadas.</string>
@@ -105,9 +107,9 @@
     <string name="strict_title">Interceptar consultas DNS públicas</string>
     <string name="strict_body">Redirige las consultas públicas UDP/TCP del puerto 53 a DNSBunker. El túnel IP local también procesa el tráfico TCP/UDP normal. Las redes locales siguen accesibles directamente. El DoH/DoT propio de otras apps puede eludir el filtro.</string>
     <string name="strict_confirm">¿Activar el modo completo del puerto 53?</string>
-    <string name="strict_unavailable">La pila IP no está disponible. No se puede activar la interceptación completa.</string>
+    <string name="strict_unavailable">La pila IP no está disponible en este dispositivo. La interceptación completa y el bloqueo de apps no funcionan aquí.</string>
     <string name="strict_active">Puerto 53 redirigido</string>
-    <string name="strict_privacy">En el modo completo, los demás paquetes también permanecen en el dispositivo: la app conecta directamente con el destino original y no guarda registros. El TLS de otras apps no cambia; no hay salida VPN remota.</string>
+    <string name="strict_privacy">En el modo completo y mientras haya apps bloqueadas, los demás paquetes también permanecen en el dispositivo: la app conecta directamente con el destino original y no guarda registros. El TLS de otras apps no cambia; no hay salida VPN remota.</string>
     <string name="battery_title">Funcionamiento en segundo plano</string>
     <string name="battery_body">Una excepción de optimización de batería puede reducir desconexiones en segundo plano. Android o el fabricante aún pueden detener la app. El uso continuo puede gastar más batería.</string>
     <string name="battery_action">Solicitar excepción de batería</string>
@@ -206,9 +208,9 @@
     <string name="copy">Copiar</string>
     <string name="blocked_list_title">Bloqueados recientemente</string>
     <string name="blocked_list_switch">Mostrar dominios bloqueados</string>
-    <string name="blocked_list_body">La lista opcional de dominios bloqueados recientemente solo se guarda en la memoria del dispositivo. Se borra al desactivarla, al restablecer las estadísticas o al finalizar el proceso de la app.</string>
+    <string name="blocked_list_body">La lista opcional de dominios bloqueados recientemente solo se guarda en la memoria del dispositivo. A partir de Android 11 también muestra qué apps hicieron consultas y cuántas veces. Se borra al desactivarla, al restablecer las estadísticas o al finalizar el proceso de la app.</string>
     <string name="blocked_list_empty">Nada bloqueado desde que se activó la lista.</string>
-    <string name="blocked_search">Buscar dominios</string>
+    <string name="blocked_search">Buscar dominios o apps</string>
     <string name="blocked_no_matches">No hay dominios coincidentes</string>
     <string name="blocked_count">%1$d×</string>
     <string name="blocked_report">Notificar falso positivo</string>
@@ -242,7 +244,7 @@
     <string name="about_threats_title">Protección contra estafas y malware</string>
     <string name="about_threats_body">Los sitios de phishing, estafa y malware del HaGeZi Threat Intelligence Feed se bloquean antes de que se establezca una conexión.</string>
     <string name="about_privacy_title">Más privacidad</string>
-    <string name="about_privacy_body">Tu red no puede leer las consultas cifradas para DNSBunker. Si activas el DNS del sistema como respaldo o el DNS local del router, la red podrá leer esas consultas.</string>
+    <string name="about_privacy_body">Tu red no puede leer las consultas cifradas para DNSBunker. Si activas el DNS del sistema como respaldo, el DNS de tu red para los dominios permitidos o el DNS local del router, la red podrá leer esas consultas.</string>
     <string name="about_how">Cómo funciona: antes de cargar algo, una app pregunta por la dirección (DNS), como en una guía telefónica. DNSBunker responde a esas preguntas y deja las direcciones no deseadas en el vacío. El resto del tráfico va directo a internet.</string>
     <string name="network_domains">Dominio local de esta red: %1$s. Los nombres bajo él nunca se envían a DNSBunker.</string>
     <string name="fallback_title">Si DNSBunker no está disponible</string>

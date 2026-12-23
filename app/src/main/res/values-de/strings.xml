@@ -42,7 +42,9 @@
     <string name="statistics_title">Lokale Statistik</string>
     <string name="failure_count">Fehler</string>
     <string name="watchdog">Verbindungswächter</string>
-    <string name="statistics_body">Als blockiert zählt eine Antwort, die DNSBunker als gesperrt markiert (HaGeZi Pro, HaGeZi TIF oder DNSBunkers eigene Liste). Eine Domain, die es einfach nicht gibt, zählt nicht. Prüfanfragen der App sind ausgenommen.</string>
+    <string name="statistics_body">Als blockiert zählt eine Antwort, die DNSBunker als gesperrt markiert (HaGeZi Pro, HaGeZi TIF oder DNSBunkers eigene Liste). Eine Domain, die es einfach nicht gibt, zählt nicht. Domains, die deine eigenen Regeln sperren, zählen mit. Prüfanfragen der App sind ausgenommen.</string>
+    <string name="booster_title">DNS-Verstärker</string>
+    <string name="booster_body">Nutzt Antworten, die seit höchstens zwei Minuten abgelaufen sind, sofort weiter und erneuert sie im Hintergrund. So laden Seiten schneller. Zieht ein Server um, merken Apps das bis zu zwei Minuten später.</string>
     <string name="padding_title">DNS-Anfragen auffüllen</string>
     <string name="padding_body">EDNS-Padding gleicht Anfragegrößen in 128-Byte-Schritten an. Domainnamen werden dadurch nicht verborgen.</string>
     <string name="watchdog_body">DNS-Auflösung regelmäßig prüfen und bei Verbindungsfehlern eine Wiederherstellung versuchen.</string>
@@ -96,7 +98,7 @@
     <string name="privacy_policy">Datenschutzerklärung</string>
     <string name="terms">Nutzungsbedingungen</string>
     <string name="app_privacy_title">Datenschutz in dieser App</string>
-    <string name="app_privacy_body">Zur Auflösung erhält DNSBunker die DNS-Frage und sieht deine öffentliche Quell-IP. Die Verbindung ist verschlüsselt. Für die Verarbeitung beim Dienst gelten die verlinkten offiziellen Hinweise. Die App sendet keine Telemetrie. Einstellungen bleiben auf deinem Gerät. Sitzungszähler, Zwei-Stunden-Diagramm und die optionale Liste blockierter Domains bleiben bis zum Zurücksetzen oder Prozessende im Arbeitsspeicher. Mit deiner Zustimmung speichert die App Zähler und Antwortzeiten der erweiterten Statistik verschlüsselt auf diesem Gerät über Neustarts hinweg. Gespeicherte Statistiken enthalten keine Domainnamen. Beim Ausschalten der Speicherung werden die gespeicherten Werte gelöscht. WLAN-Namen werden nur für ausdrücklich gesetzte Regeln gespeichert. Android-Backups sind deaktiviert. Optionales Router-DNS ist separat freizugebendes lokales UDP ohne Verschlüsselung. Ausgenommene Apps werden nur auf dem Gerät gespeichert. Klappt verschlüsseltes DNS nicht, kann die App dnsbunker.org über das DNS des Netzwerks nachschlagen und einen Statushinweis von dnsbunker.org laden. Aktuelle Antworten liegen kurz im Arbeitsspeicher, damit Seiten schneller laden. Dieser Cache wird gelöscht, wenn der Schutz endet. Dein Netzwerk kann die für DNSBunker verschlüsselten Anfragen nicht lesen. Wenn du System-DNS als Ersatz oder lokales Router-DNS aktivierst, kann das Netzwerk diese Anfragen mitlesen.</string>
+    <string name="app_privacy_body">Zur Auflösung erhält DNSBunker die DNS-Frage und sieht deine öffentliche Quell-IP. Die Verbindung ist verschlüsselt. Für die Verarbeitung beim Dienst gelten die verlinkten offiziellen Hinweise. Die App sendet keine Telemetrie. Einstellungen bleiben auf deinem Gerät. Sitzungszähler, Zwei-Stunden-Diagramm und die optionale Liste blockierter Domains samt Namen der anfragenden Apps bleiben bis zum Zurücksetzen oder Prozessende im Arbeitsspeicher. Mit deiner Zustimmung speichert die App Zähler und Antwortzeiten der erweiterten Statistik verschlüsselt auf diesem Gerät über Neustarts hinweg. Gespeicherte Statistiken enthalten keine Domainnamen. Beim Ausschalten der Speicherung werden die gespeicherten Werte gelöscht. WLAN-Namen werden nur für ausdrücklich gesetzte Regeln gespeichert. Android-Backups sind deaktiviert. Optionales Router-DNS ist separat freizugebendes lokales UDP ohne Verschlüsselung. Ausgenommene und gesperrte Apps sowie deine Domain-Regeln werden nur auf dem Gerät gespeichert. Blocklisten lädt die App von den Adressen, die du einträgst. Deren Betreiber sieht dabei deine öffentliche IP. Gespeichert und geprüft werden sie nur auf dem Gerät. Der verschlüsselte DNS-Server, den du für erlaubte Domains wählst, erhält die Anfragen dazu und sieht deine öffentliche IP. Klappt verschlüsseltes DNS nicht, kann die App dnsbunker.org über das DNS des Netzwerks nachschlagen und einen Statushinweis von dnsbunker.org laden. Aktuelle Antworten liegen kurz im Arbeitsspeicher, damit Seiten schneller laden. Dieser Cache wird gelöscht, wenn der Schutz endet. Dein Netzwerk kann die für DNSBunker verschlüsselten Anfragen nicht lesen. Wenn du System-DNS als Ersatz, das DNS deines Netzwerks für erlaubte Domains oder lokales Router-DNS aktivierst, kann das Netzwerk diese Anfragen mitlesen.</string>
     <string name="reset_statistics">Statistik zurücksetzen</string>
     <string name="reset_title">Lokale Statistik löschen?</string>
     <string name="reset_body">Zähler, Diagramm, zuletzt blockierte Domains und alle gespeicherten erweiterten Statistiken werden gelöscht.</string>
@@ -105,9 +107,9 @@
     <string name="strict_title">Öffentliche DNS-Anfragen abfangen</string>
     <string name="strict_body">Leitet öffentliche UDP-/TCP-Anfragen auf Port 53 zu DNSBunker um. Der lokale IP-Tunnel verarbeitet dafür auch normalen TCP-/UDP-Verkehr. Lokale Netze bleiben direkt erreichbar. Eigenes DoH/DoT anderer Apps kann weiter vorbeilaufen.</string>
     <string name="strict_confirm">Umfassenden Port-53-Modus aktivieren?</string>
-    <string name="strict_unavailable">Der IP-Stack ist auf diesem Gerät nicht verfügbar. Der umfassende Schutz kann nicht aktiviert werden.</string>
+    <string name="strict_unavailable">Der IP-Stack ist auf diesem Gerät nicht verfügbar. Umfassender Modus und App-Sperren funktionieren hier nicht.</string>
     <string name="strict_active">Port 53 wird umgeleitet</string>
-    <string name="strict_privacy">Im umfassenden Modus bleiben auch die übrigen Netzwerkpakete auf deinem Gerät: Die App verbindet direkt mit dem ursprünglichen Ziel und führt darüber keine Verbindungsprotokolle. TLS anderer Apps bleibt unverändert; es gibt keinen entfernten VPN-Ausgang.</string>
+    <string name="strict_privacy">Im umfassenden Modus und bei gesperrten Apps bleiben auch die übrigen Netzwerkpakete auf deinem Gerät: Die App verbindet direkt mit dem ursprünglichen Ziel und führt darüber keine Verbindungsprotokolle. TLS anderer Apps bleibt unverändert; es gibt keinen entfernten VPN-Ausgang.</string>
     <string name="battery_title">Hintergrundbetrieb</string>
     <string name="battery_body">Eine Ausnahme von der Akkuoptimierung kann Verbindungsabbrüche im Hintergrund verringern. Android oder der Hersteller können die App trotzdem beenden. Dauerbetrieb kann mehr Akku verbrauchen.</string>
     <string name="battery_action">Akku-Ausnahme anfragen</string>
@@ -206,9 +208,9 @@
     <string name="copy">Kopieren</string>
     <string name="blocked_list_title">Zuletzt blockiert</string>
     <string name="blocked_list_switch">Blockierte Domains anzeigen</string>
-    <string name="blocked_list_body">Die optionale Liste zuletzt blockierter Domains bleibt im Arbeitsspeicher dieses Geräts. Sie wird beim Ausschalten der Liste, beim Zurücksetzen der Statistik und beim Beenden des App-Prozesses gelöscht.</string>
+    <string name="blocked_list_body">Die optionale Liste zuletzt blockierter Domains bleibt im Arbeitsspeicher dieses Geräts. Ab Android 11 zeigt sie auch, welche Apps wie oft gefragt haben. Sie wird beim Ausschalten der Liste, beim Zurücksetzen der Statistik und beim Beenden des App-Prozesses gelöscht.</string>
     <string name="blocked_list_empty">Noch nichts blockiert, seit die Liste eingeschaltet ist.</string>
-    <string name="blocked_search">Domains durchsuchen</string>
+    <string name="blocked_search">Domains oder Apps durchsuchen</string>
     <string name="blocked_no_matches">Keine passenden Domains</string>
     <string name="blocked_count">%1$d×</string>
     <string name="blocked_report">Fehlalarm melden</string>
@@ -241,7 +243,7 @@
     <string name="about_threats_title">Schutz vor Betrug und Schadsoftware</string>
     <string name="about_threats_body">Phishing-, Betrugs- und Schadsoftware-Seiten aus dem HaGeZi Threat Intelligence Feed werden gesperrt, bevor eine Verbindung entsteht.</string>
     <string name="about_privacy_title">Mehr Privatsphäre</string>
-    <string name="about_privacy_body">Dein Netzwerk kann die für DNSBunker verschlüsselten Anfragen nicht lesen. Wenn du System-DNS als Ersatz oder lokales Router-DNS aktivierst, kann das Netzwerk diese Anfragen mitlesen.</string>
+    <string name="about_privacy_body">Dein Netzwerk kann die für DNSBunker verschlüsselten Anfragen nicht lesen. Wenn du System-DNS als Ersatz, das DNS deines Netzwerks für erlaubte Domains oder lokales Router-DNS aktivierst, kann das Netzwerk diese Anfragen mitlesen.</string>
     <string name="about_how">So funktioniert’s: Bevor eine App etwas lädt, fragt sie nach der Adresse (DNS), ähnlich wie im Telefonbuch. DNSBunker beantwortet diese Fragen und lässt unerwünschte Adressen ins Leere laufen. Dein übriger Verkehr geht direkt ins Internet.</string>
     <string name="network_domains">Lokale Domain dieses Netzes: %1$s. Namen darunter gehen nie an DNSBunker.</string>
     <string name="fallback_title">Wenn DNSBunker nicht erreichbar ist</string>

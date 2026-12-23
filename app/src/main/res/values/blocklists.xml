@@ -1,0 +1,51 @@
+<resources>
+    <string name="blocklists_title">Your own blocklists</string>
+    <string name="blocklists_none">Add more blocklists</string>
+    <string name="blocklists_summary">Lists: %1$d · Rules: %2$s</string>
+    <string name="blocklists_body">The app blocks every domain on these lists, in addition to DNSBunker’s own filter. The check happens on your device. Your domain rules take priority.</string>
+    <string name="blocklists_add">Add a list</string>
+    <string name="blocklists_address">Address of the list</string>
+    <string name="blocklists_file">Choose a file</string>
+    <string name="blocklists_format">Only DNS rules in the AdBlock and AdGuard format count: ||example.org^ and exceptions with @@. The app skips comments, hosts files, plain domain lists and rules for ad blockers in browsers.</string>
+    <string name="blocklists_loading">Loading… Rules so far: %1$s</string>
+    <string name="blocklists_yours">Your lists</string>
+    <string name="blocklists_usage">%1$s of up to %2$s rules used</string>
+    <string name="blocklists_rules">Rules: %1$s · As of: %2$s</string>
+    <string name="blocklists_skipped">Skipped lines without a matching DNS rule: %1$s</string>
+    <string name="blocklists_from_file">From a file. The app only updates lists with an address automatically.</string>
+    <string name="blocklists_replace">Choose a new file</string>
+    <string name="blocklists_refresh">Update now</string>
+    <string name="blocklists_remove_body">Domains that are only on this list will work again.</string>
+    <string name="blocklists_auto">Update automatically</string>
+    <string name="blocklists_auto_body">How often the app looks for new versions while protection is on. Where possible, it does not download unchanged lists again.</string>
+    <string name="blocklists_never">Never</string>
+    <string name="blocklists_unmetered">Wi-Fi only</string>
+    <string name="blocklists_unmetered_body">The app waits on mobile data and on networks with a data limit.</string>
+    <string name="expert_title">Expert mode</string>
+    <string name="expert_body">Removes all limits. Normally, up to %1$s rules, %2$d lists, %3$d MB per list and %4$d blocked and %4$d allowed domains of your own are possible.</string>
+    <string name="expert_question">Really remove all limits?</string>
+    <string name="expert_warning">The limits prevent problems whose cause is hard to find later.\n\nStability: All rules are kept in memory, about 8 MB per million, and several times that for a moment during an update. *If memory runs low, Android ends the app. Until it is running again, you are unprotected or offline.*\n\nBattery and data: Large lists easily reach 20 MB and more. Your device downloads and processes every new version completely, so with several lists this happens several times a day.\n\nSpeed: After every start, all lists have to be loaded before any app gets an answer. With millions of rules, the wait can be noticeable on older devices.\n\nFalse positives: Every list raises the risk of blocking something you need. *Apps and websites then stop working without a clear error message.* DNSBunker already filters with HaGeZi Pro and TIF, so more large lists often add little.\n\n*Only turn this on if you can recognise and fix such problems yourself.*</string>
+    <string name="expert_confirm">Remove limits</string>
+    <string name="expert_locked">To turn this off, your lists and domain rules have to fit the normal limits again. Remove something first.</string>
+    <string name="category_list">Your blocklist</string>
+    <string name="blocked_by_list">Blocked by: %1$s</string>
+    <string name="blocklist_problem_address">Enter an address that starts with https:// and leads directly to the list.</string>
+    <string name="blocklist_problem_duplicate">You already have this list.</string>
+    <string name="blocklist_problem_lists">Only expert mode allows more than %1$d lists.</string>
+    <string name="blocklist_problem_unreachable">Loading failed. Check the address and your connection.</string>
+    <string name="blocklist_problem_unreadable">The file could not be read.</string>
+    <string name="blocklist_problem_format">It contains no DNS rule in the AdBlock or AdGuard format.</string>
+    <string name="blocklist_problem_rules">This would make more than %1$s rules. Use a smaller list, remove another one or turn on expert mode.</string>
+    <string name="blocklist_problem_size">Only expert mode allows more than %1$d MB per list.</string>
+    <string name="blocklist_problem_memory">Your device does not have enough memory for this list.</string>
+    <string name="blocklist_problem_storage">Saving failed. Your device may be full.</string>
+    <string name="blocklist_kept">The previous version still applies.</string>
+    <plurals name="blocklists_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="blocklists_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+</resources>

@@ -1,0 +1,11 @@
+- Your own blocklists in the AdBlock and AdGuard format, with automatic updates
+- Cut apps off from the network on Wi-Fi or mobile data
+- Block or allow domains, with or without subdomains
+- Choose the DNS server for allowed domains
+- Statistics: blocked domains per app
+- Comprehensive mode: faster and more efficient
+- DNS booster, faster DNS over TLS and QUIC
+
+App statistics and app blocks need Android 11 or later.
+
+Update directly from 0.3.9 or later. Older versions require a reinstall.

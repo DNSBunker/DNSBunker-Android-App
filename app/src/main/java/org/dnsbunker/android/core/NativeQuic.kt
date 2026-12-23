@@ -5,6 +5,7 @@ import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.IOException
@@ -16,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object NativeQuic {
     val available: Boolean = runCatching { System.loadLibrary("dnsbunker_quic"); true }.getOrDefault(false)
-    internal val dispatcher = Dispatchers.IO.limitedParallelism(32)
+    internal val dispatcher = Dispatchers.IO.limitedParallelism(64)
     @JvmStatic external fun nativeCreate(fd: Int, ip: String, peer: String, roots: String): Long
     @JvmStatic external fun nativeCreateCustom(fd: Int, ip: String, peer: String, roots: String, port: Int, path: String): Long
     @JvmStatic external fun nativeQuery(handle: Long, kind: Int, query: ByteArray, timeoutMillis: Int): ByteArray
@@ -70,6 +71,7 @@ class QuicBackend(private val service: VpnService, private val network: Network)
         val preference="$kind/$ipIdentity"
         val addresses=DnsEndpoint.addresses.mapNotNull { it.hostAddress }.sortedBy {if(it==preferred[preference])0 else 1}
         for (ip in addresses) {
+            ensureActive()
             try {
                 val data = NativeQuic.nativeQueryTimed(session(ip, ipIdentity).handle, kind, query, timeout)
                 if(data.size<29)throw IOException("QUIC timing envelope")

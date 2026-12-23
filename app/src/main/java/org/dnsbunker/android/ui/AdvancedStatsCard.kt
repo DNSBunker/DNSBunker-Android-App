@@ -71,10 +71,11 @@ internal fun AdvancedStatsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit) 
                 AdvancedStatsSource.CACHE -> stringResource(R.string.advanced_stats_cache)
                 AdvancedStatsSource.FALLBACK -> stringResource(R.string.advanced_stats_fallback)
                 AdvancedStatsSource.ROUTER -> stringResource(R.string.advanced_stats_router)
+                AdvancedStatsSource.RULES -> stringResource(R.string.advanced_stats_own)
             }
             val color = when (row.source) {
                 AdvancedStatsSource.UPSTREAM -> MaterialTheme.colorScheme.primary
-                AdvancedStatsSource.CACHE -> MaterialTheme.colorScheme.secondary
+                AdvancedStatsSource.CACHE, AdvancedStatsSource.RULES -> MaterialTheme.colorScheme.secondary
                 AdvancedStatsSource.FALLBACK, AdvancedStatsSource.ROUTER -> warning()
             }
             val share = (row.queries.toDouble() / stats.successful).coerceIn(0.0, 1.0)
@@ -87,7 +88,7 @@ internal fun AdvancedStatsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit) 
                     Box(Modifier.fillMaxWidth(share.toFloat()).height(7.dp).background(color, CircleShape))
                 }
                 Hint(stringResource(R.string.advanced_stats_counts, count.format(row.queries), count.format(row.blocked)))
-                if (row.source != AdvancedStatsSource.CACHE) {
+                if (row.source != AdvancedStatsSource.CACHE && row.source != AdvancedStatsSource.RULES) {
                     Hint(stringResource(R.string.advanced_stats_times,
                         stringResource(R.string.latency_value, row.averageMillis),
                         stringResource(R.string.latency_value, row.maxMillis)))

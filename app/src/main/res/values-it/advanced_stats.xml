@@ -15,4 +15,5 @@
     <string name="stats_persist_error">Impossibile aggiornare l’archivio cifrato. Prova di nuovo a eliminare i valori salvati.</string>
     <string name="stats_persist_delete">Elimina le statistiche salvate</string>
     <string name="stats_persist_unsupported">L’archiviazione cifrata richiede Android 6 o successivo.</string>
+    <string name="advanced_stats_own">Regole e liste personali</string>
 </resources>

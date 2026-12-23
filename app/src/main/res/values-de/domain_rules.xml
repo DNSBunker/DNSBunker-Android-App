@@ -1,0 +1,31 @@
+<resources>
+    <string name="rules_title">Domain-Regeln</string>
+    <string name="rules_none">Domains selbst sperren oder erlauben</string>
+    <string name="rules_summary">Gesperrt: %1$d · Erlaubt: %2$d</string>
+    <string name="rules_body">Beim Sperren fragt die App, ob auch die Subdomains gemeint sind. Erlaubte Domains gelten immer mit Subdomains. Passen mehrere Regeln, gilt die genaueste.</string>
+    <string name="rules_domain">Domain</string>
+    <string name="rules_block">Sperren</string>
+    <string name="rules_allow">Erlauben</string>
+    <string name="rules_subdomains">Auch Subdomains sperren?</string>
+    <string name="rules_subdomains_body">Mit Subdomains sperrst du auch Adressen wie www.%1$s. Sonst ist nur %1$s selbst gesperrt.</string>
+    <string name="rules_subdomains_yes">Mit Subdomains</string>
+    <string name="rules_subdomains_no">Nur diese Domain</string>
+    <string name="rules_alone">Ohne Subdomains</string>
+    <string name="rules_domain_invalid">Gib eine vollständige öffentliche Domain ein, zum Beispiel example.org.</string>
+    <string name="rules_choose">Wähle für diese Domain zuerst „Sperren“ oder „Erlauben“.</string>
+    <string name="rules_full">Mehr als %1$d Domains pro Liste erlaubt nur der Expertenmodus bei den eigenen Blocklisten.</string>
+    <string name="rules_blocked">Gesperrte Domains</string>
+    <string name="rules_allowed">Erlaubte Domains</string>
+    <string name="rules_server">DNS-Server für erlaubte Domains</string>
+    <string name="rules_server_body">DNSBunker filtert auf dem eigenen Server. Erlaubte Domains muss die App deshalb woanders nachschlagen. Du entscheidest, wo.</string>
+    <string name="rules_server_own">Eigener Server</string>
+    <string name="rules_server_own_body">Trag einen beliebigen verschlüsselten DNS-Server ein, der selbst nicht filtert.</string>
+    <string name="rules_server_operator">Der Betreiber sieht deine Anfragen zu diesen Domains. Die Reihenfolge ist alphabetisch und keine Empfehlung. Für fremde Server ist DNSBunker nicht verantwortlich.</string>
+    <string name="rules_server_network_body">Anfragen zu erlaubten Domains gehen unverschlüsselt an das DNS deines Netzwerks und können dort mitgelesen oder verändert werden. Alle anderen Anfragen bleiben bei DNSBunker.</string>
+    <string name="rules_server_missing">Wähle einen DNS-Server für erlaubte Domains. Bis dahin gelten sie nur gegenüber deinen Blocklisten, und DNSBunker sperrt sie weiter.</string>
+    <string name="rule_allowed">Deine Regel für %1$s erlaubt diese Domain. Android merkt sich die alte Antwort eventuell noch ein paar Minuten.</string>
+    <string name="rule_blocked">Deine Regel für %1$s sperrt diese Domain.</string>
+    <string name="rule_remove">Regel entfernen</string>
+    <string name="category_own">Eigene Regel</string>
+    <string name="blocked_apps">Zuletzt angefragt von: %1$s</string>
+</resources>

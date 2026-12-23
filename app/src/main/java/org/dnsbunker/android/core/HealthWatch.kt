@@ -12,6 +12,8 @@ class HealthWatch {
             interactive -> 10_000L
             else -> 60_000L
         }
+
+        fun needed(steady: Boolean, interactive: Boolean, answered: Boolean) = !steady || interactive || answered
     }
 
     private val hints = Channel<Unit>(Channel.CONFLATED)

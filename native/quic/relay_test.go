@@ -6,8 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"errors"
-	"io"
 	"math/big"
 	"net"
 	"testing"
@@ -15,71 +13,105 @@ import (
 	"time"
 )
 
-func TestPumpKeepsQuietDirectionWhileOtherIsActive(t *testing.T) {
+func TestFlowsEndOnceBothDirectionsAreQuiet(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		const limit = 150 * time.Millisecond
-		clientA, quietSrc := net.Pipe()
-		quietDst, sinkA := net.Pipe()
-		busySrc, clientB := net.Pipe()
-		busyDst, sinkB := net.Pipe()
-		defer func() {
-			for _, c := range []net.Conn{clientA, quietSrc, quietDst, sinkA, busySrc, clientB, busyDst, sinkB} {
-				c.Close()
-			}
-		}()
-		go io.Copy(io.Discard, sinkA)
-		go io.Copy(io.Discard, sinkB)
+		const limit = time.Minute
+		start := time.Now()
+		ended := make(chan time.Duration, 1)
 		a := newActivity()
-		quiet := make(chan error, 1)
-		busy := make(chan error, 1)
-		go func() { quiet <- pump(quietDst, quietSrc, a, limit, make([]byte, 64), time.Second) }()
-		go func() { busy <- pump(busyDst, busySrc, a, limit, make([]byte, 64), time.Second) }()
-		stop := time.Now().Add(4 * limit)
-		clientB.SetWriteDeadline(stop.Add(limit))
-		for time.Now().Before(stop) {
-			if _, err := clientB.Write([]byte("x")); err != nil {
-				t.Fatal(err)
-			}
-			time.Sleep(limit / 3)
+		w := newWatch(a, limit, func() { ended <- time.Since(start) })
+		for range 10 {
+			time.Sleep(limit * 9 / 10)
+			a.touch()
 		}
-		select {
-		case err := <-quiet:
-			t.Fatalf("quiet direction closed while the flow was active: %v", err)
-		default:
+		if got, want := <-ended, 10*limit*9/10+limit; got != want {
+			t.Fatalf("ended after %v instead of %v", got, want)
 		}
-		for _, ch := range []chan error{quiet, busy} {
-			select {
-			case err := <-ch:
-				var timeout net.Error
-				if !errors.As(err, &timeout) || !timeout.Timeout() {
-					t.Fatalf("expected idle timeout, got %v", err)
-				}
-			case <-time.After(4 * limit):
-				t.Fatal("idle flow was not closed")
-			}
+		w.stop()
+	})
+}
+
+func TestHalfClosedConnectionsEndSooner(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		ended := make(chan time.Duration, 1)
+		w := newWatch(newActivity(), tcpIdle, func() { ended <- time.Since(start) })
+		time.Sleep(time.Minute)
+		w.shorten(halfClosedIdle)
+		w.shorten(tcpIdle)
+		time.Sleep(time.Minute)
+		w.touch()
+		if got, want := <-ended, 2*time.Minute+halfClosedIdle; got != want {
+			t.Fatalf("ended after %v instead of %v", got, want)
+		}
+		start = time.Now()
+		w = newWatch(newActivity(), tcpIdle, func() { ended <- time.Since(start) })
+		time.Sleep(time.Hour)
+		w.shorten(halfClosedIdle)
+		if got := <-ended; got != time.Hour {
+			t.Fatalf("a quiet connection ended after %v", got)
 		}
 	})
 }
 
-func TestPumpReportsEndOfStream(t *testing.T) {
-	src, client := net.Pipe()
-	dst, sink := net.Pipe()
-	defer src.Close()
-	defer dst.Close()
-	defer sink.Close()
-	got := make(chan []byte, 1)
-	go func() { b, _ := io.ReadAll(sink); got <- b }()
-	done := make(chan error, 1)
-	go func() { done <- pump(dst, src, newActivity(), time.Second, make([]byte, 8), time.Second) }()
-	client.Write([]byte("payload"))
-	client.Close()
-	if err := <-done; !errors.Is(err, io.EOF) {
-		t.Fatalf("expected EOF, got %v", err)
-	}
-	dst.Close()
-	if string(<-got) != "payload" {
-		t.Fatal("payload not relayed")
-	}
+func TestStoppedWatchStaysQuiet(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newWatch(newActivity(), udpIdle, func() { t.Error("ended although it was stopped") })
+		time.Sleep(udpIdle / 2)
+		w.stop()
+		w.shorten(time.Second)
+		time.Sleep(2 * udpIdle)
+	})
+}
+
+func TestQuestionsKeepTheirFlowUntilTheLastAnswer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		ended := make(chan time.Duration, 1)
+		p := newPending(func() { ended <- time.Since(start) })
+		if !p.begin(2) || !p.begin(2) || p.begin(2) {
+			t.Fatal("the limit does not hold")
+		}
+		time.Sleep(10 * time.Second)
+		p.end()
+		time.Sleep(10 * time.Second)
+		p.end()
+		time.Sleep(dnsIdle / 2)
+		if !p.begin(2) {
+			t.Fatal("a later question was refused")
+		}
+		time.Sleep(time.Second)
+		p.end()
+		if got, want := <-ended, 21*time.Second+dnsIdle/2+dnsIdle; got != want {
+			t.Fatalf("ended after %v instead of %v", got, want)
+		}
+		start = time.Now()
+		newPending(func() { ended <- time.Since(start) })
+		if got := <-ended; got != dnsIdle {
+			t.Fatalf("a flow without a question ended after %v", got)
+		}
+	})
+}
+
+func TestDrainSwallowsAFlowUntilItIsQuiet(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const limit = time.Second
+		src, app := net.Pipe()
+		defer src.Close()
+		defer app.Close()
+		start := time.Now()
+		done := make(chan time.Duration, 1)
+		go func() { drain(src, limit); done <- time.Since(start) }()
+		for range 5 {
+			time.Sleep(limit * 9 / 10)
+			if _, err := app.Write([]byte("packet")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, want := <-done, 5*limit*9/10+limit; got != want {
+			t.Fatalf("flow ended after %v instead of %v", got, want)
+		}
+	})
 }
 
 func TestPublicAddress(t *testing.T) {

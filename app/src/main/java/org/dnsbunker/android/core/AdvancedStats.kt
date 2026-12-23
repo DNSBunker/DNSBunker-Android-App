@@ -3,7 +3,7 @@ package org.dnsbunker.android.core
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class AdvancedStatsSource { UPSTREAM, CACHE, FALLBACK, ROUTER }
+enum class AdvancedStatsSource { UPSTREAM, CACHE, FALLBACK, ROUTER, RULES }
 
 data class AdvancedStatsRow(
     val source: AdvancedStatsSource,

@@ -15,4 +15,5 @@
     <string name="stats_persist_error">Impossible de mettre à jour le stockage chiffré. Réessayez de supprimer les valeurs enregistrées.</string>
     <string name="stats_persist_delete">Supprimer les statistiques enregistrées</string>
     <string name="stats_persist_unsupported">Le stockage chiffré nécessite Android 6 ou une version ultérieure.</string>
+    <string name="advanced_stats_own">Tes règles et listes</string>
 </resources>

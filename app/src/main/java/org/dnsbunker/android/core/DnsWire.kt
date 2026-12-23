@@ -166,7 +166,7 @@ object DnsWire {
         return result
     }
 
-    enum class BlockCategory { NONE, PRO, TIF, OTHER }
+    enum class BlockCategory { NONE, PRO, TIF, OTHER, OWN, APP, LIST }
     private fun nameAt(data:ByteArray,start:Int):Pair<String,Int> {
         val end=skipName(data,start)
         var at=start;val labels=mutableListOf<String>()
@@ -358,7 +358,11 @@ object DnsWire {
         return name.toString()
     }
 
-    fun servfail(query: ByteArray): ByteArray {
+    fun servfail(query: ByteArray): ByteArray = emptyAnswer(query, 2)
+
+    fun nxdomain(query: ByteArray): ByteArray = emptyAnswer(query, 3)
+
+    private fun emptyAnswer(query: ByteArray, code: Int): ByteArray {
         require(query.size >= 12)
         var cursor = 12
         repeat(u16(query, 4)) {
@@ -368,7 +372,7 @@ object DnsWire {
         }
         val result = query.copyOf(cursor)
         result[2] = ((query[2].toInt() and 0x79) or 0x80).toByte()
-        result[3] = 0x82.toByte()
+        result[3] = (0x80 or code).toByte()
         putU16(result, 6, 0)
         putU16(result, 8, 0)
         putU16(result, 10, 0)

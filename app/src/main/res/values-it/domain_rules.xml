@@ -1,0 +1,31 @@
+<resources>
+    <string name="rules_title">Regole per i domini</string>
+    <string name="rules_none">Blocca o consenti domini a tua scelta</string>
+    <string name="rules_summary">Bloccati: %1$d · Consentiti: %2$d</string>
+    <string name="rules_body">Quando blocchi un dominio, l’app chiede se intendi anche i sottodomini. I domini consentiti li includono sempre. Se corrispondono più regole, vale la più specifica.</string>
+    <string name="rules_domain">Dominio</string>
+    <string name="rules_block">Blocca</string>
+    <string name="rules_allow">Consenti</string>
+    <string name="rules_subdomains">Bloccare anche i sottodomini?</string>
+    <string name="rules_subdomains_body">Con i sottodomini blocchi anche indirizzi come www.%1$s. Altrimenti viene bloccato solo %1$s.</string>
+    <string name="rules_subdomains_yes">Con sottodomini</string>
+    <string name="rules_subdomains_no">Solo questo dominio</string>
+    <string name="rules_alone">Senza sottodomini</string>
+    <string name="rules_domain_invalid">Inserisci un dominio pubblico completo, per esempio example.org.</string>
+    <string name="rules_choose">Scegli prima «Blocca» o «Consenti» per questo dominio.</string>
+    <string name="rules_full">Solo la modalità esperto consente più di %1$d domini per elenco. La trovi tra le tue liste di blocco.</string>
+    <string name="rules_blocked">Domini bloccati</string>
+    <string name="rules_allowed">Domini consentiti</string>
+    <string name="rules_server">Server DNS per i domini consentiti</string>
+    <string name="rules_server_body">DNSBunker filtra sul proprio server, quindi l’app deve cercare altrove i domini consentiti. Decidi tu dove.</string>
+    <string name="rules_server_own">Un server a tua scelta</string>
+    <string name="rules_server_own_body">Inserisci un qualsiasi server DNS cifrato che non filtri.</string>
+    <string name="rules_server_operator">Il gestore vede le tue query per questi domini. L’ordine è alfabetico e non è una raccomandazione. DNSBunker non è responsabile dei server di terzi.</string>
+    <string name="rules_server_network_body">Le query per i domini consentiti vanno non cifrate al DNS della tua rete, dove possono essere lette o modificate. Tutte le altre query restano a DNSBunker.</string>
+    <string name="rules_server_missing">Scegli un server DNS per i domini consentiti. Fino ad allora prevalgono solo sulle tue liste di blocco e DNSBunker continua a bloccarli.</string>
+    <string name="rule_allowed">La tua regola per %1$s consente questo dominio. Android può conservare la vecchia risposta per qualche minuto.</string>
+    <string name="rule_blocked">La tua regola per %1$s blocca questo dominio.</string>
+    <string name="rule_remove">Rimuovi regola</string>
+    <string name="category_own">Regola personale</string>
+    <string name="blocked_apps">Richiesto di recente da: %1$s</string>
+</resources>

@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.GppGood
 import androidx.compose.material.icons.filled.Lock
@@ -94,7 +96,7 @@ import org.dnsbunker.android.core.ProtectionStatus
 import org.dnsbunker.android.core.ProxyCheck
 import org.dnsbunker.android.core.RuntimeSnapshot
 import org.dnsbunker.android.core.ServerStatus
-import java.net.URLEncoder
+import org.dnsbunker.android.vpn.QueryOwners
 
 @Composable
 internal fun fallbackSummary(settings: org.dnsbunker.android.core.DnsSettings): String = when (settings.effectiveFallbackMode) {
@@ -108,9 +110,7 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
     onSave: (FallbackMode, List<String>) -> Unit, onDismiss: () -> Unit) {
     var chosen by rememberSaveable(proxied, mode) { mutableStateOf(if (proxied && mode == FallbackMode.SYSTEM) FallbackMode.KILLSWITCH else mode) }
     var list by rememberSaveable { mutableStateOf(servers) }
-    androidx.compose.runtime.LaunchedEffect(proxied, status.captivePortal, status.underlayAvailable) {
-        org.dnsbunker.android.core.AppState.update { if (it.fallbackTesting) it else it.copy(fallbackTests = emptyMap()) }
-    }
+    ResetServerTests(proxied, status)
     var input by rememberSaveable { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
     val usable = remember(list, proxied) {
@@ -182,11 +182,7 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
                                 Text(breakable(server), fontFamily = FontFamily.Monospace, fontSize = 13.sp,
                                     style = LocalTextStyle.current.copy(hyphens = androidx.compose.ui.text.style.Hyphens.None,
                                         lineBreak = androidx.compose.ui.text.style.LineBreak.Simple))
-                                if (server in usable && status.underlayAvailable && !status.captivePortal && status.fallbackTests.containsKey(server)) {
-                                    val result = status.fallbackTests[server]
-                                    Text(if (result != null) stringResource(R.string.fallback_test_ok, result.first, result.second) else stringResource(R.string.fallback_test_failed),
-                                        fontSize = 12.sp, color = if (result != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                                }
+                                if (server in usable) ServerTestResult(server, status)
                             }
                             androidx.compose.material3.IconButton(onClick = { list = list - server }) {
                                 Icon(androidx.compose.material.icons.Icons.Default.Delete, contentDescription = stringResource(R.string.remove),
@@ -194,14 +190,7 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
                             }
                         }
                     }
-                    if (usable.isNotEmpty()) {
-                        val running = status.underlayAvailable && !status.captivePortal &&
-                            (status.status == ProtectionStatus.ACTIVE || status.status == ProtectionStatus.DEGRADED)
-                        OutlinedButton(onClick = { test(usable) }, enabled = running && status.canDiagnose && !status.fallbackTesting) {
-                            Text(stringResource(if (status.fallbackTesting) R.string.fallback_test_running else R.string.fallback_test))
-                        }
-                        if (!running) Hint(stringResource(if (status.captivePortal) R.string.captive_title else R.string.fallback_test_needs_protection))
-                    }
+                    if (usable.isNotEmpty()) ServerTestButton(status) { test(usable) }
                     if (list.size < FallbackServer.LIMIT) {
                         OutlinedTextField(value = input, onValueChange = { input = it.trim(); invalid = false }, singleLine = true,
                             isError = invalid, label = { Text(stringResource(R.string.fallback_add_label)) },
@@ -228,6 +217,30 @@ internal fun FallbackDialog(proxied: Boolean, mode: FallbackMode, servers: List<
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+@Composable
+internal fun ResetServerTests(proxied: Boolean, status: RuntimeSnapshot) =
+    androidx.compose.runtime.LaunchedEffect(proxied, status.captivePortal, status.underlayAvailable) {
+        org.dnsbunker.android.core.AppState.update { if (it.fallbackTesting) it else it.copy(fallbackTests = emptyMap()) }
+    }
+
+@Composable
+internal fun ServerTestResult(server: String, status: RuntimeSnapshot) {
+    if (!status.underlayAvailable || status.captivePortal || !status.fallbackTests.containsKey(server)) return
+    val result = status.fallbackTests[server]
+    Text(if (result != null) stringResource(R.string.fallback_test_ok, result.first, result.second) else stringResource(R.string.fallback_test_failed),
+        fontSize = 12.sp, color = if (result != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+}
+
+@Composable
+internal fun ServerTestButton(status: RuntimeSnapshot, test: () -> Unit) {
+    val running = status.underlayAvailable && !status.captivePortal &&
+        (status.status == ProtectionStatus.ACTIVE || status.status == ProtectionStatus.DEGRADED)
+    OutlinedButton(onClick = test, enabled = running && status.canDiagnose && !status.fallbackTesting) {
+        Text(stringResource(if (status.fallbackTesting) R.string.fallback_test_running else R.string.fallback_test))
+    }
+    if (!running) Hint(stringResource(if (status.captivePortal) R.string.captive_title else R.string.fallback_test_needs_protection))
 }
 
 internal fun breakable(address: String): String =
@@ -277,13 +290,14 @@ internal fun aboutText(): String = listOf(
 ).joinToString("\n\n")
 
 @Composable
-internal fun PauseDialog(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+internal fun PauseDialog(blocksApps: Boolean, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pause_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DialogBody(8.dp) {
                 Text(stringResource(R.string.pause_body), fontSize = 14.sp, lineHeight = 20.sp)
+                if (blocksApps) Hint(stringResource(R.string.app_blocks_resting))
                 Spacer(Modifier.size(4.dp))
                 listOf(5 to R.string.pause_5, 15 to R.string.pause_15, 60 to R.string.pause_60).forEach { (minutes, label) ->
                     OutlinedButton(onClick = { onPick(minutes) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
@@ -350,20 +364,28 @@ internal fun PrivateDnsHelperDialog(openSettings: () -> Unit, onDismiss: () -> U
 }
 
 @Composable
-internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit) {
+internal fun BlockedDomainsCard(settings: org.dnsbunker.android.core.DnsSettings, status: RuntimeSnapshot, actions: ScreenActions) {
+    val enabled = settings.rememberBlocked
     val entries by BlockedLog.entries.collectAsStateWithLifecycle()
     var selected by remember(enabled, entries.isEmpty()) { mutableStateOf<BlockedEntry?>(null) }
+    var allowing by rememberSaveable { mutableStateOf<String?>(null) }
+    var blocking by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val timeFormat = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
     BunkerCard {
         Text(stringResource(R.string.blocked_list_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        SwitchRow(stringResource(R.string.blocked_list_switch), stringResource(R.string.blocked_list_body), enabled, setEnabled)
+        SwitchRow(stringResource(R.string.blocked_list_switch), stringResource(R.string.blocked_list_body), enabled, actions.setRememberBlocked)
         if (enabled && entries.isEmpty()) Hint(stringResource(R.string.blocked_list_empty))
         if (enabled && entries.isNotEmpty()) {
             var query by rememberSaveable { mutableStateOf("") }
             var category by rememberSaveable { mutableStateOf<DnsWire.BlockCategory?>(null) }
-            var expanded by remember(query, category) { mutableStateOf(false) }
             val matches = remember(entries, query, category) { filterBlocked(entries, query, category) }
+            val apps = remember(entries) { blockedApps(entries) }
+            if (apps.isNotEmpty()) {
+                Text(stringResource(R.string.blocked_by_app), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                BlockedAppsList(apps, openDomain = { selected = it }, blockApp = { pkg: String -> blocking = pkg }.takeIf { QueryOwners.supported })
+                Text(stringResource(R.string.blocked_by_domain), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = category == null, onClick = { category = null }, label = { Text(stringResource(R.string.filter_all)) })
                 for (item in DnsWire.BlockCategory.entries) {
@@ -381,13 +403,14 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
                 modifier = Modifier.fillMaxWidth(),
             )
             if (matches.isEmpty()) Hint(stringResource(R.string.blocked_no_matches))
-            for (entry in if (expanded) matches else matches.take(20)) {
+            ShortList(matches, 20, query, category) { entry ->
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Button) { selected = entry }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(entry.domain, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (entry.apps.isNotEmpty()) Text(entry.apps.keys.joinToString { it.name }, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOf(categoryLabel(entry.category), stringResource(R.string.blocked_count, entry.count),
                                 timeFormat.format(java.util.Date(entry.lastSeen))).joinToString(" · "),
@@ -397,27 +420,18 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (matches.size > 20) TextButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) stringResource(R.string.show_less) else stringResource(R.string.show_all, matches.size))
-            }
         }
     }
-    entries.firstOrNull { it.domain == selected?.domain }?.let { entry ->
-        val open = rememberLinkOpener()
-        val copied = stringResource(R.string.blocked_copied)
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(entry.domain, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-            text = { Text(stringResource(R.string.blocked_report_body, entry.domain), fontSize = 14.sp, lineHeight = 20.sp) },
-            confirmButton = {
-                TextButton(onClick = { selected = null; open(LISTSEEK_URL + URLEncoder.encode(entry.domain, "UTF-8")) }) {
-                    Text(stringResource(R.string.blocked_report))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { copyText(context, entry.domain, copied); selected = null }) { Text(stringResource(R.string.copy)) }
-            },
-        )
+    entries.firstOrNull { it.domain == selected?.domain && it.appBlocked == selected?.appBlocked }?.let { entry ->
+        BlockedDomainDialog(entry, settings, actions.setDomainRules, editRules = { allowing = entry.domain; selected = null },
+            editApps = { blocking = it; selected = null }) { selected = null }
+    }
+    allowing?.let { domain ->
+        DomainRulesDialog(settings, status, actions.testExceptionServer, onSave = { actions.setDomainRules(it); allowing = null },
+            onDismiss = { allowing = null }, allow = domain.takeIf { settings.domainRules.find(it)?.allows != true })
+    }
+    blocking?.let { pkg ->
+        AppBlocksDialog(settings, onSave = { actions.setAppBlocks(it); blocking = null }, onDismiss = { blocking = null }, search = pkg)
     }
 }
 
@@ -425,23 +439,30 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
 private fun categoryLabel(category: DnsWire.BlockCategory): String = when (category) {
     DnsWire.BlockCategory.PRO -> "HaGeZi Pro"
     DnsWire.BlockCategory.TIF -> "HaGeZi TIF"
+    DnsWire.BlockCategory.OWN -> stringResource(R.string.category_own)
+    DnsWire.BlockCategory.APP -> stringResource(R.string.category_app)
+    DnsWire.BlockCategory.LIST -> stringResource(R.string.category_list)
     else -> stringResource(R.string.category_short_other)
 }
 
 internal fun filterBlocked(entries: List<BlockedEntry>, query: String, category: DnsWire.BlockCategory?): List<BlockedEntry> {
     val term = query.trim().trimEnd('.')
     if (category == null && term.isEmpty()) return entries
-    return entries.filter { (category == null || it.category == category) && it.domain.contains(term, ignoreCase = true) }
+    return entries.filter { entry ->
+        (category == null || entry.category == category) &&
+            (entry.domain.contains(term, ignoreCase = true) || entry.apps.keys.any { it.name.contains(term, ignoreCase = true) })
+    }
 }
 
-internal data class AppItem(val pkg: String, val label: String, val system: Boolean)
+internal data class AppItem(val pkg: String, val label: String, val system: Boolean) {
+    @Composable
+    fun described(text: String) = if (system) stringResource(R.string.apps_system_tag) + " · " + text else text
+}
 
-
-
-internal fun filterApps(apps: List<AppItem>, query: String, excluded: Set<String>, onlyExcluded: Boolean, orbot: Boolean): List<AppItem> {
+internal fun filterApps(apps: List<AppItem>, query: String, marked: Set<String>, onlyMarked: Boolean): List<AppItem> {
     val term = query.trim()
     return apps.filter { app ->
-        (!orbot || app.pkg != AppProxy.ORBOT_PACKAGE) && (!onlyExcluded || app.pkg in excluded) &&
+        (!onlyMarked || app.pkg in marked) &&
             (term.isEmpty() || app.label.contains(term, true) || app.pkg.contains(term, true))
     }
 }
@@ -455,13 +476,13 @@ private fun loadApps(context: Context, selected: Set<String>, system: Boolean): 
         if (pkg == context.packageName) null else AppItem(pkg, info.loadLabel(pm).toString(), isSystem(pkg))
     }.distinctBy { it.pkg }
     val launchableIds = launchable.mapTo(HashSet()) { it.pkg }
-    val systemApps = if (!system) emptyList() else pm.getInstalledPackages(android.content.pm.PackageManager.GET_PERMISSIONS)
+    val hidden = pm.getInstalledPackages(android.content.pm.PackageManager.GET_PERMISSIONS)
         .filter { info ->
             info.packageName != context.packageName && info.packageName !in launchableIds &&
-                info.requestedPermissions?.contains(android.Manifest.permission.INTERNET) == true
+                info.requestedPermissions?.contains(android.Manifest.permission.INTERNET) == true && (system || !isSystem(info.packageName))
         }
-        .map { info -> AppItem(info.packageName, info.applicationInfo?.loadLabel(pm)?.toString() ?: info.packageName, true) }
-    val found = launchable + systemApps
+        .map { info -> AppItem(info.packageName, info.applicationInfo?.loadLabel(pm)?.toString() ?: info.packageName, isSystem(info.packageName)) }
+    val found = launchable + hidden
     val known = found.mapTo(HashSet()) { it.pkg }
     val others = (if (installed(context, ANDROID_AUTO)) selected + ANDROID_AUTO else selected).filter { pkg -> pkg !in known }.map { pkg ->
         AppItem(pkg, runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg), isSystem(pkg))
@@ -471,55 +492,68 @@ private fun loadApps(context: Context, selected: Set<String>, system: Boolean): 
 
 internal fun installed(context: Context, pkg: String) = runCatching { context.packageManager.getApplicationInfo(pkg, 0); true }.getOrDefault(false)
 
+internal val packagesSaver = androidx.compose.runtime.saveable.listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
+
 @Composable
 internal fun AppPickerDialog(selected: Set<String>, lockdown: Boolean, orbot: Boolean, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit) {
+    var chosen by rememberSaveable(stateSaver = packagesSaver) { mutableStateOf(selected) }
+    val automatic = if (orbot) setOf(AppProxy.ORBOT_PACKAGE) else emptySet()
+    AppListDialog(
+        title = R.string.apps_title, filter = R.string.filter_excluded, saved = selected, marked = chosen - automatic,
+        onDone = { onDone(chosen) }, onDismiss = onDismiss, offer = { it.pkg !in automatic },
+        hints = {
+            Hint(stringResource(R.string.apps_explainer))
+            if (lockdown) Hint(stringResource(R.string.apps_lockdown), warning())
+            if (orbot) Hint(stringResource(R.string.orbot_help))
+        },
+    ) { app -> AppRow(app, app.pkg in chosen) { on -> chosen = if (on) chosen + app.pkg else chosen - app.pkg } }
+}
+
+@Composable
+internal fun AppListDialog(title: Int, filter: Int, saved: Set<String>, marked: Set<String>, onDone: () -> Unit, onDismiss: () -> Unit,
+    search: String = "", offer: (AppItem) -> Boolean, hints: @Composable () -> Unit, row: @Composable (AppItem) -> Unit) {
     val context = LocalContext.current
-    var chosen by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver<Set<String>, String>(
-        save = { it.toList() }, restore = { it.toSet() }
-    )) { mutableStateOf(selected) }
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(search) }
     var showSystem by rememberSaveable { mutableStateOf(false) }
-    var onlyExcluded by rememberSaveable { mutableStateOf(false) }
+    var onlyMarked by rememberSaveable { mutableStateOf(false) }
     val apps by produceState<List<AppItem>?>(null, showSystem) {
-        val included = chosen + selected
+        val included = marked + saved + listOf(search).filter { it.isNotEmpty() }
         value = null
         value = withContext(Dispatchers.IO) {
-            loadApps(context, included, showSystem).sortedWith(compareBy<AppItem>({ it.pkg !in selected }, { it.label.lowercase() }))
+            loadApps(context, included, showSystem).filter(offer).sortedWith(compareBy<AppItem>({ it.pkg !in saved }, { it.label.lowercase() }))
         }
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.apps_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f))
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text(stringResource(title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                    Button(onClick = { onDone(chosen) }) { Text(stringResource(R.string.apps_done)) }
+                    Button(onClick = onDone) { Text(stringResource(R.string.apps_done)) }
                 }
-                Hint(stringResource(R.string.apps_explainer))
-                if (lockdown) Hint(stringResource(R.string.apps_lockdown), warning())
-                if (orbot) Hint(stringResource(R.string.orbot_help))
-                Row(
-                    Modifier.fillMaxWidth().toggleable(value = showSystem, role = Role.Switch, onValueChange = { showSystem = it }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.apps_show_system), fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.Switch(checked = showSystem, onCheckedChange = null)
-                }
-                OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.apps_search)) }, modifier = Modifier.fillMaxWidth())
-                FilterChip(selected = onlyExcluded, onClick = { onlyExcluded = !onlyExcluded },
-                    label = { Text(stringResource(R.string.filter_excluded, chosen.count { !orbot || it != AppProxy.ORBOT_PACKAGE })) })
                 val list = apps
-                if (list == null) Hint(stringResource(R.string.apps_loading)) else {
-                    val filtered = remember(list, query, chosen, onlyExcluded, orbot) { filterApps(list, query, chosen, onlyExcluded, orbot) }
-                    if (filtered.isEmpty()) Hint(stringResource(R.string.apps_none_found))
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                        items(filtered, key = { it.pkg }) { app ->
-                            AppRow(app, app.pkg in chosen) { on -> chosen = if (on) chosen + app.pkg else chosen - app.pkg }
+                val filtered = remember(list, query, marked, onlyMarked) { list?.let { filterApps(it, query, marked, onlyMarked) } }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            hints()
+                            Row(
+                                Modifier.fillMaxWidth().toggleable(value = showSystem, role = Role.Switch, onValueChange = { showSystem = it }),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(R.string.apps_show_system), fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                androidx.compose.material3.Switch(checked = showSystem, onCheckedChange = null)
+                            }
+                            OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
+                                label = { Text(stringResource(R.string.apps_search)) }, modifier = Modifier.fillMaxWidth())
+                            FilterChip(selected = onlyMarked, onClick = { onlyMarked = !onlyMarked }, label = { Text(stringResource(filter, marked.size)) })
+                            if (filtered == null) Hint(stringResource(R.string.apps_loading))
+                            else if (filtered.isEmpty()) Hint(stringResource(R.string.apps_none_found))
                         }
                     }
+                    items(filtered.orEmpty(), key = { it.pkg }) { row(it) }
                 }
             }
         }
@@ -527,23 +561,30 @@ internal fun AppPickerDialog(selected: Set<String>, lockdown: Boolean, orbot: Bo
 }
 
 @Composable
-private fun AppRow(app: AppItem, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun AppIcon(pkg: String?) {
     val context = LocalContext.current
-    val icon by produceState<ImageBitmap?>(null, app.pkg) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { context.packageManager.getApplicationIcon(app.pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+    val icon by produceState<ImageBitmap?>(null, pkg) {
+        value = pkg?.let {
+            withContext(Dispatchers.IO) { runCatching { context.packageManager.getApplicationIcon(it).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
         }
     }
+    Box(Modifier.size(36.dp)) {
+        icon?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
+        if (pkg == null) Icon(Icons.Default.Android, null, Modifier.fillMaxSize(), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AppRow(app: AppItem, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(36.dp)) { icon?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) } }
+        AppIcon(app.pkg)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(app.label, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (app.system) stringResource(R.string.apps_system_tag) + " · " + app.pkg else app.pkg,
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(app.label, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(app.described(app.pkg), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Checkbox(checked = checked, onCheckedChange = null)
     }

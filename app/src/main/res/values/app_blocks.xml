@@ -1,0 +1,25 @@
+<resources>
+    <string name="blocked_by_app">By app</string>
+    <string name="blocked_by_domain">By domain</string>
+    <string name="blocked_app_domains">Domains: %1$d</string>
+    <string name="blocked_by_app_rule">You blocked the app that asked, so DNSBunker did not look up this domain.</string>
+    <string name="category_app">App block</string>
+    <string name="app_blocks_title">Block apps</string>
+    <string name="app_blocks_none">No app is blocked.</string>
+    <string name="app_blocks_summary">Blocked: %1$d on Wi-Fi, %2$d on mobile data</string>
+    <string name="app_blocks_body">Tap the Wi-Fi or mobile data icon to block an app there. Blocked apps get no network access there at all. To enforce this, the traffic of all apps runs through DNSBunker on your device, which uses a little more battery. Blocks do not apply while DNSBunker is off. Tap Done to save.</string>
+    <string name="app_blocks_resting">Blocked apps also stay offline during a pause and on exempt Wi-Fi.</string>
+    <string name="app_blocks_local">Block on the local network too</string>
+    <string name="app_blocks_local_body">Blocked apps then cannot reach printers, TVs or your router either. Turn this off if other apps have trouble with devices on your network.</string>
+    <string name="app_block_system_title">Block a system app?</string>
+    <string name="app_block_system_body">*For experts only:* “%1$s” is a system app. *Without network access, features of your device may stop working*, such as notifications, updates or sign-ins, even in other apps. Remove the block if something no longer works.</string>
+    <string name="app_block_system_confirm">Block anyway</string>
+    <string name="filter_blocked">Blocked only (%1$d)</string>
+    <string name="app_block_wifi">Block %1$s on Wi-Fi</string>
+    <string name="app_block_mobile">Block %1$s on mobile data</string>
+    <string name="app_blocked">Blocked</string>
+    <string name="app_blocked_wifi">Blocked on Wi-Fi</string>
+    <string name="app_blocked_mobile">Blocked on mobile data</string>
+    <string name="app_excluded">Excluded, bypasses DNSBunker</string>
+    <string name="bypass_suspended">This is suspended while apps are blocked.</string>
+</resources>

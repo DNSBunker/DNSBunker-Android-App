@@ -1,6 +1,8 @@
 package org.dnsbunker.android.core
 
+import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
+import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,6 +21,19 @@ class StatsStorageTest {
         assertFalse(encrypted.contentEquals(StatsEnvelope.seal(full, secret)))
         val empty = AdvancedStatsSnapshot(true)
         assertEquals(empty, StatsEnvelope.open(StatsEnvelope.seal(empty, secret), secret))
+    }
+
+    @Test fun filesFromOlderVersionsKeepTheirMeaning() {
+        val secret = key()
+        val sources = listOf(AdvancedStatsSource.CACHE, AdvancedStatsSource.FALLBACK, AdvancedStatsSource.ROUTER, AdvancedStatsSource.UPSTREAM).map { it to null } +
+            listOf("DoH/2", "DoT", "DoH/3", "DoQ").flatMap { protocol -> listOf("SNI", "IP").map { AdvancedStatsSource.UPSTREAM to "$protocol · $it" } }
+        val data = ByteBuffer.allocate(18 + sources.size * 33).put(1).putLong(0).putLong(sources.size.toLong()).put(sources.size.toByte())
+        for (slot in sources.indices) data.put(slot.toByte()).putLong(1).putLong(0).putLong(5).putLong(5)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secret)
+        cipher.updateAAD("org.dnsbunker.android.advanced-stats".toByteArray())
+        val restored = StatsEnvelope.open(cipher.iv + cipher.doFinal(data.array()), secret)
+        assertEquals(sources, restored.rows.map { it.source to it.transport })
     }
 
     @Test fun corruptTruncatedOrForeignSnapshotsCannotBeRestored() {

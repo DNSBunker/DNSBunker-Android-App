@@ -99,6 +99,7 @@ internal object StatsEnvelope {
         AdvancedStatsSource.UPSTREAM to "DoH/3 · IP",
         AdvancedStatsSource.UPSTREAM to "DoQ · SNI",
         AdvancedStatsSource.UPSTREAM to "DoQ · IP",
+        AdvancedStatsSource.RULES to null,
     )
     val MAX_BYTES = NONCE + TAG + HEADER + slots.size * ROW
 

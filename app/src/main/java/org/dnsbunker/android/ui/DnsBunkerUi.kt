@@ -99,6 +99,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import org.dnsbunker.android.core.ANDROID_AUTO
+import org.dnsbunker.android.core.AppBlocks
 import org.dnsbunker.android.core.AppProxy
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
@@ -106,21 +107,26 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.dnsbunker.android.BuildConfig
 import org.dnsbunker.android.R
 import org.dnsbunker.android.core.AppState
+import org.dnsbunker.android.core.BlocklistOptions
+import org.dnsbunker.android.core.Blocklists
 import org.dnsbunker.android.core.DnsActivity
 import org.dnsbunker.android.core.DnsSettings
 import org.dnsbunker.android.core.ProtectionStatus
 import org.dnsbunker.android.core.RuntimeSnapshot
 import org.dnsbunker.android.core.UpdateState
+import org.dnsbunker.android.vpn.QueryOwners
 import java.text.NumberFormat
 
 private val Navy = Color(0xFF061730)
@@ -142,7 +148,7 @@ fun DnsBunkerTheme(content: @Composable () -> Unit) {
         onSurfaceVariant = Color(0xFFADC3DA), secondaryContainer = Color(0xFF153D62), onSecondaryContainer = Accent,
         surfaceContainerLowest = Color(0xFF081C38), surfaceContainerLow = Color(0xFF0D2242), surfaceContainer = Color(0xFF102749),
         surfaceContainerHigh = Color(0xFF15304F), surfaceContainerHighest = Color(0xFF1C3A5C), outline = Color(0xFF5B7899),
-        error = Color(0xFFFFB4AB),
+        error = Color(0xFFFF6B6B),
     ) else lightColorScheme(
         primary = Blue, onPrimary = Color.White, secondary = Blue, onSecondary = Color.White, background = Color(0xFFE2EDF7),
         onBackground = Navy, surface = Color(0xFFF3F8FF), onSurface = Navy, surfaceVariant = Color(0xFFE2F0FC),
@@ -202,6 +208,11 @@ data class ScreenActions(
     val setAllowBypass: (Boolean) -> Unit,
     val setFallback: (org.dnsbunker.android.core.FallbackMode, List<String>) -> Unit,
     val testFallback: (List<String>) -> Unit,
+    val setDomainRules: (org.dnsbunker.android.core.DomainRules) -> Unit,
+    val testExceptionServer: (String) -> Unit,
+    val setAppBlocks: (AppBlocks) -> Unit,
+    val setDnsBooster: (Boolean) -> Unit,
+    val setBlocklistOptions: (BlocklistOptions) -> Unit,
 )
 
 private fun RuntimeSnapshot.isOff() = status == ProtectionStatus.OFF || status == ProtectionStatus.ERROR
@@ -213,7 +224,7 @@ fun DnsBunkerScreen(status: RuntimeSnapshot, preferences: DnsSettings, actions: 
     val scrolls = listOf(rememberScrollState(), rememberScrollState(), rememberScrollState())
     val pageScroll = scrolls[tab]
     BackHandler(enabled = tab != 0) { tab = 0 }
-    var showVpnDisclosure by remember { mutableStateOf(false) }
+    var showVpnDisclosure by rememberSaveable { mutableStateOf(false) }
 
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner) {
@@ -250,7 +261,7 @@ fun DnsBunkerScreen(status: RuntimeSnapshot, preferences: DnsSettings, actions: 
             if (tab == 0) Wordmark()
             pagesState.SaveableStateProvider(tab) {
                 when (tab) {
-                0 -> ProtectionPage(status, preferences.proxy, actions, onStatistics = { tab = 1 }, onConnect = {
+                0 -> ProtectionPage(status, preferences, actions, onStatistics = { tab = 1 }, onConnect = {
                     when {
                         status.isOff() && status.privateDnsStrict -> actions.openPrivateDnsSettings()
                         status.isOff() -> showVpnDisclosure = true
@@ -267,7 +278,7 @@ fun DnsBunkerScreen(status: RuntimeSnapshot, preferences: DnsSettings, actions: 
     if (showVpnDisclosure) AlertDialog(
         onDismissRequest = { showVpnDisclosure = false },
         title = { Text(stringResource(R.string.vpn_title)) },
-        text = { Column { Text(stringResource(R.string.vpn_body)); Spacer(Modifier.height(8.dp)); LegalLinks() } },
+        text = { DialogBody { Text(stringResource(R.string.vpn_body)); Spacer(Modifier.height(8.dp)); LegalLinks() } },
         confirmButton = { TextButton(onClick = { showVpnDisclosure = false; actions.toggleProtection() }) { Text(stringResource(R.string.activate_confirm)) } },
         dismissButton = { TextButton(onClick = { showVpnDisclosure = false }) { Text(stringResource(R.string.cancel)) } },
     )
@@ -326,8 +337,9 @@ private fun SectionCard(title: String, icon: ImageVector, summary: String, conte
 private fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.16f))
 
 @Composable
-private fun ProtectionPage(status: RuntimeSnapshot, proxy: AppProxy?, actions: ScreenActions, onStatistics: () -> Unit, onConnect: () -> Unit) {
-    var showPause by remember { mutableStateOf(false) }
+private fun ProtectionPage(status: RuntimeSnapshot, settings: DnsSettings, actions: ScreenActions, onStatistics: () -> Unit, onConnect: () -> Unit) {
+    val proxy = settings.proxy
+    var showPause by rememberSaveable { mutableStateOf(false) }
     StatusHero(status, onConnect, actions.reconnect, onPause = { showPause = true }, onResume = actions.resume, onPortal = actions.openCaptivePortal)
     if (status.lockdown) BunkerCard {
         Hint(stringResource(R.string.lockdown_warning), warning())
@@ -337,7 +349,7 @@ private fun ProtectionPage(status: RuntimeSnapshot, proxy: AppProxy?, actions: S
         Text(stringResource(R.string.proxy_title) + " · " + proxy.label)
         if (proxy.kind == AppProxy.Kind.ORBOT) TextButton(onClick = actions.openOrbot) { Text(stringResource(R.string.orbot_open)) }
     }
-    if (showPause) PauseDialog(onPick = { showPause = false; actions.pause(it) }, onDismiss = { showPause = false })
+    if (showPause) PauseDialog(blocksApps(settings), onPick = { showPause = false; actions.pause(it) }, onDismiss = { showPause = false })
 
     ServerStatusCard(status)
     if (status.clockWrong) BunkerCard {
@@ -586,17 +598,21 @@ private fun CategoryLine(name: String, value: String) {
 internal fun warning() = if (isSystemInDarkTheme()) Amber else AmberDark
 
 @Composable
+internal fun DialogBody(spacing: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+
+@Composable
 internal fun Hint(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
     Text(text, fontSize = 12.sp, lineHeight = 16.sp, color = color)
 
 @Composable
 private fun StatisticsPage(status: RuntimeSnapshot, settings: DnsSettings, actions: ScreenActions) {
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
-    var reset by remember { mutableStateOf(false) }
+    var reset by rememberSaveable { mutableStateOf(false) }
     val number = NumberFormat.getIntegerInstance()
     PageTitle(stringResource(R.string.statistics_title), stringResource(R.string.session_only))
     Impact(status)
-    BlockedDomainsCard(settings.rememberBlocked, actions.setRememberBlocked)
+    BlockedDomainsCard(settings, status, actions)
     AdvancedStatsCard(settings.advancedStats, actions.setAdvancedStats)
     Metrics(
         stringResource(R.string.failure_count) to number.format(status.failures),
@@ -649,7 +665,7 @@ private fun StatisticsPage(status: RuntimeSnapshot, settings: DnsSettings, actio
     if (reset) AlertDialog(
         onDismissRequest = { reset = false },
         title = { Text(stringResource(R.string.reset_title)) },
-        text = { Text(stringResource(R.string.reset_body)) },
+        text = { DialogBody { Text(stringResource(R.string.reset_body)) } },
         confirmButton = { TextButton(onClick = { AppState.resetStatistics(); reset = false }) { Text(stringResource(R.string.reset_statistics)) } },
         dismissButton = { TextButton(onClick = { reset = false }) { Text(stringResource(R.string.cancel)) } },
     )
@@ -761,15 +777,15 @@ private fun protectionTitle(snapshot: RuntimeSnapshot): String {
 
 @Composable
 private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions: ScreenActions) {
-    var confirmInterception by remember { mutableStateOf(false) }
-    var confirmWifi by remember { mutableStateOf(false) }
+    var confirmInterception by rememberSaveable { mutableStateOf(false) }
+    var confirmWifi by rememberSaveable { mutableStateOf(false) }
     val direct = settings.proxy == null
     val wifiAvailable = direct && !status.lockdown && !status.captivePortal
     val routerAvailable = direct && !status.captivePortal
     val hasWifiRules = (wifiAvailable && settings.exemptSsids.isNotEmpty()) ||
         (routerAvailable && settings.splitDnsEnabled && settings.allowLocalPlaintext && settings.trustedLocalDnsSsids.isNotEmpty())
     val offerBackgroundLocation = hasWifiRules && status.wifiLocationReady && !status.backgroundLocation
-    var confirmRouter by remember { mutableStateOf(false) }
+    var confirmRouter by rememberSaveable { mutableStateOf(false) }
     var showLocationOffer by rememberSaveable { mutableStateOf(false) }
     var waitingForRule by remember { mutableStateOf(false) }
     LaunchedEffect(hasWifiRules, direct) {
@@ -777,12 +793,18 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
         waitingForRule = false
         if (!direct) showLocationOffer = false
     }
-    var confirmBattery by remember { mutableStateOf(false) }
-    var showLicenses by remember { mutableStateOf(false) }
+    var confirmBattery by rememberSaveable { mutableStateOf(false) }
+    var showLicenses by rememberSaveable { mutableStateOf(false) }
     var showProxy by rememberSaveable { mutableStateOf(false) }
     var showApps by rememberSaveable { mutableStateOf(false) }
-    var showPrivateDns by remember { mutableStateOf(false) }
+    var showPrivateDns by rememberSaveable { mutableStateOf(false) }
     var showFallback by rememberSaveable { mutableStateOf(false) }
+    var showRules by rememberSaveable { mutableStateOf(false) }
+    var showBlocks by rememberSaveable { mutableStateOf(false) }
+    var showLists by rememberSaveable { mutableStateOf(false) }
+
+    val blocksApps = blocksApps(settings)
+    val blocklists by Blocklists.state.collectAsStateWithLifecycle()
 
     PageTitle(stringResource(R.string.nav_settings))
 
@@ -799,6 +821,11 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
             LinkRow(stringResource(R.string.fallback_title), fallbackSummary(settings), highlight = settings.effectiveFallbackMode == org.dnsbunker.android.core.FallbackMode.SYSTEM) {
                 showFallback = true
             }
+            RowDivider()
+            LinkRow(stringResource(R.string.rules_title), domainRulesSummary(settings.domainRules), highlight = settings.domainRules.allowed.isNotEmpty() &&
+                (settings.exceptionsUseNetwork || !settings.answersExceptions && blocklists.lists.isEmpty())) { showRules = true }
+            RowDivider()
+            LinkRow(stringResource(R.string.blocklists_title), blocklistsSummary(blocklists), highlight = blocklists.lists.any { it.problem != null }) { showLists = true }
         }
     }
 
@@ -814,7 +841,8 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
             SwitchRow(stringResource(R.string.captive_auto_title), stringResource(R.string.captive_auto_body), settings.captiveAuto, actions.setCaptiveAuto)
         }
         RowDivider()
-        if (wifiAvailable) SwitchRow(stringResource(R.string.bypass_title), stringResource(R.string.bypass_body), settings.allowBypass, actions.setAllowBypass)
+        if (wifiAvailable) SwitchRow(stringResource(R.string.bypass_title),
+            stringResource(R.string.bypass_body) + if (blocksApps) " " + stringResource(R.string.bypass_suspended) else "", settings.allowBypass, actions.setAllowBypass)
         if (android.os.Build.VERSION.SDK_INT >= 24) {
             RowDivider()
             Hint(stringResource(R.string.lockdown_warning), warning())
@@ -859,8 +887,9 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     }
 
     val count = settings.tunnelExclusions.size
+    val excluded = if (count == 0) stringResource(R.string.apps_none) else pluralStringResource(R.plurals.apps_excluded, count, count)
     SectionCard(stringResource(R.string.section_apps), Icons.Default.Apps,
-        if (count == 0) stringResource(R.string.apps_none) else pluralStringResource(R.plurals.apps_excluded, count, count)) {
+        if (blocksApps) excluded + " · " + appBlocksSummary(settings.appBlocks) else excluded) {
         val context = LocalContext.current
         CompatibilityMode(settings.compatibilityApps, status.lockdown, actions.setCompatibilityApps)
         RowDivider()
@@ -869,9 +898,18 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
                 ANDROID_AUTO in settings.appExclusions, actions.setAndroidAuto)
             RowDivider()
         }
-        LinkRow(stringResource(R.string.apps_title),
-            if (count == 0) stringResource(R.string.apps_none) else pluralStringResource(R.plurals.apps_excluded, count, count)) { showApps = true }
+        LinkRow(stringResource(R.string.apps_title), excluded) { showApps = true }
         if (status.lockdown && count > 0) { Hint(stringResource(R.string.apps_lockdown), warning()); Spacer(Modifier.height(8.dp)) }
+        if (QueryOwners.supported) {
+            RowDivider()
+            LinkRow(stringResource(R.string.app_blocks_title), appBlocksSummary(settings.appBlocks)) { showBlocks = true }
+        }
+        if (blocksApps) {
+            RowDivider()
+            SwitchRow(stringResource(R.string.app_blocks_local), stringResource(R.string.app_blocks_local_body), settings.appBlocks.local) {
+                actions.setAppBlocks(settings.appBlocks.copy(local = it))
+            }
+        }
     }
 
     if (direct) SectionCard(stringResource(R.string.section_local), Icons.Default.Router,
@@ -905,7 +943,9 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     }
 
     SectionCard(stringResource(R.string.section_advanced), Icons.Default.Settings,
-        stringResource(R.string.padding_title)) {
+        stringResource(R.string.booster_title) + " · " + stringResource(R.string.padding_title)) {
+        SwitchRow(stringResource(R.string.booster_title), stringResource(R.string.booster_body), settings.dnsBooster, actions.setDnsBooster)
+        RowDivider()
         SwitchRow(stringResource(R.string.padding_title), stringResource(R.string.padding_body), settings.ednsPaddingEnabled, actions.setPadding)
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             RowDivider()
@@ -952,14 +992,14 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     if (confirmInterception) AlertDialog(
         onDismissRequest = { confirmInterception = false },
         title = { Text(stringResource(R.string.strict_confirm)) },
-        text = { Text(stringResource(R.string.strict_body) + "\n\n" + stringResource(R.string.strict_privacy)) },
+        text = { DialogBody { Text(stringResource(R.string.strict_body) + "\n\n" + stringResource(R.string.strict_privacy)) } },
         confirmButton = { TextButton(onClick = { confirmInterception = false; actions.setInterception(true) }) { Text(stringResource(R.string.activate_confirm)) } },
         dismissButton = { TextButton(onClick = { confirmInterception = false }) { Text(stringResource(R.string.cancel)) } },
     )
     if (showLocationOffer && offerBackgroundLocation) AlertDialog(
         onDismissRequest = { showLocationOffer = false },
         title = { Text(stringResource(R.string.bg_location_title)) },
-        text = { Text(stringResource(R.string.bg_location_hint)) },
+        text = { DialogBody { Text(stringResource(R.string.bg_location_hint)) } },
         confirmButton = {
             TextButton(onClick = {
                 showLocationOffer = false
@@ -973,31 +1013,38 @@ private fun SettingsPage(status: RuntimeSnapshot, settings: DnsSettings, actions
     if (confirmWifi && wifiAvailable) AlertDialog(
         onDismissRequest = { confirmWifi = false },
         title = { Text(stringResource(R.string.wifi_confirm_title)) },
-        text = { Text(stringResource(R.string.wifi_confirm_body)) },
+        text = { DialogBody {
+            Text(stringResource(R.string.wifi_confirm_body))
+            if (blocksApps) Hint(stringResource(R.string.app_blocks_resting))
+        } },
         confirmButton = { TextButton(onClick = { confirmWifi = false; waitingForRule = true; actions.addExemptWifi() }) { Text(stringResource(R.string.confirm_exception)) } },
         dismissButton = { TextButton(onClick = { confirmWifi = false }) { Text(stringResource(R.string.cancel)) } },
     )
     if (confirmRouter && routerAvailable && settings.splitDnsEnabled) AlertDialog(
         onDismissRequest = { confirmRouter = false },
         title = { Text(stringResource(R.string.local_confirm_title)) },
-        text = { Text(stringResource(R.string.local_confirm_body)) },
+        text = { DialogBody { Text(stringResource(R.string.local_confirm_body)) } },
         confirmButton = { TextButton(onClick = { confirmRouter = false; actions.setRouterDns(true) }) { Text(stringResource(R.string.confirm_local)) } },
         dismissButton = { TextButton(onClick = { confirmRouter = false }) { Text(stringResource(R.string.cancel)) } },
     )
     if (confirmBattery) AlertDialog(
         onDismissRequest = { confirmBattery = false },
         title = { Text(stringResource(R.string.battery_confirm)) },
-        text = { Text(stringResource(R.string.battery_body)) },
+        text = { DialogBody { Text(stringResource(R.string.battery_body)) } },
         confirmButton = { TextButton(onClick = { confirmBattery = false; actions.openBatterySettings() }) { Text(stringResource(R.string.activate_confirm)) } },
         dismissButton = { TextButton(onClick = { confirmBattery = false }) { Text(stringResource(R.string.cancel)) } },
     )
     if (showLicenses) LicensesDialog { showLicenses = false }
     if (showApps) AppPickerDialog(settings.appExclusions, status.lockdown, settings.proxy?.kind == AppProxy.Kind.ORBOT,
         onDone = { actions.setExcludedApps(it); showApps = false }, onDismiss = { showApps = false })
+    if (showBlocks) AppBlocksDialog(settings, onSave = { actions.setAppBlocks(it); showBlocks = false }, onDismiss = { showBlocks = false })
     if (showPrivateDns) PrivateDnsHelperDialog(actions.openPrivateDnsSettings) { showPrivateDns = false }
     if (showProxy) ProxyDialog(settings.proxy, status.updateState.busy, settings.transportSelection.compatible(true, org.dnsbunker.android.core.NativeQuic.available), actions.openOrbot, actions.setProxy) { showProxy = false }
     if (showFallback) FallbackDialog(settings.proxy != null, settings.fallbackMode, settings.fallbackServers, status, actions.testFallback,
         onSave = { mode, servers -> actions.setFallback(mode, servers); showFallback = false }, onDismiss = { showFallback = false })
+    if (showRules) DomainRulesDialog(settings, status, actions.testExceptionServer,
+        onSave = { actions.setDomainRules(it); showRules = false }, onDismiss = { showRules = false })
+    if (showLists) BlocklistsDialog(settings, actions.setBlocklistOptions) { showLists = false }
 }
 
 @Composable
@@ -1124,7 +1171,7 @@ internal fun rememberLinkOpener(): (String) -> Unit {
 @Composable
 private fun LegalLinks() {
     val open = rememberLinkOpener()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         TextButton(onClick = { open("https://dnsbunker.org/privacy.html") }) { Text(stringResource(R.string.privacy_policy), fontSize = 12.sp) }
         TextButton(onClick = { open("https://dnsbunker.org/tos.html") }) { Text(stringResource(R.string.terms), fontSize = 12.sp) }
     }

@@ -1,0 +1,25 @@
+<resources>
+    <string name="blocked_by_app">Nach App</string>
+    <string name="blocked_by_domain">Nach Domain</string>
+    <string name="blocked_app_domains">Domains: %1$d</string>
+    <string name="blocked_by_app_rule">Du hast die anfragende App gesperrt. DNSBunker hat diese Domain deshalb nicht nachgeschlagen.</string>
+    <string name="category_app">App-Sperre</string>
+    <string name="app_blocks_title">Apps sperren</string>
+    <string name="app_blocks_none">Keine App ist gesperrt.</string>
+    <string name="app_blocks_summary">Gesperrt: %1$d im WLAN, %2$d im Mobilfunk</string>
+    <string name="app_blocks_body">Tippe auf das WLAN- oder Mobilfunk-Symbol, um eine App dort zu sperren. Gesperrte Apps haben dort keinerlei Netzwerkzugriff. Dafür läuft der Datenverkehr aller Apps auf deinem Gerät durch DNSBunker, das braucht etwas mehr Akku. Ist DNSBunker ausgeschaltet, gelten die Sperren nicht. Tippe zum Speichern auf „Fertig“.</string>
+    <string name="app_blocks_resting">Auch während einer Pause und in ausgenommenen WLANs bleiben gesperrte Apps offline.</string>
+    <string name="app_blocks_local">Auch im lokalen Netz sperren</string>
+    <string name="app_blocks_local_body">Gesperrte Apps erreichen dann auch keine Drucker, Fernseher oder deinen Router. Schalte das aus, falls andere Apps Probleme mit Geräten in deinem Netz haben.</string>
+    <string name="app_block_system_title">Systemapp sperren?</string>
+    <string name="app_block_system_body">*Nur für Experten:* „%1$s“ ist eine Systemapp. *Ohne Netzwerkzugriff können Funktionen deines Geräts ausfallen*, zum Beispiel Benachrichtigungen, Updates oder Anmeldungen, auch in anderen Apps. Hebe die Sperre auf, falls etwas nicht mehr geht.</string>
+    <string name="app_block_system_confirm">Trotzdem sperren</string>
+    <string name="filter_blocked">Nur gesperrte (%1$d)</string>
+    <string name="app_block_wifi">%1$s im WLAN sperren</string>
+    <string name="app_block_mobile">%1$s im Mobilfunk sperren</string>
+    <string name="app_blocked">Gesperrt</string>
+    <string name="app_blocked_wifi">Im WLAN gesperrt</string>
+    <string name="app_blocked_mobile">Im Mobilfunk gesperrt</string>
+    <string name="app_excluded">Ausgenommen, umgeht DNSBunker</string>
+    <string name="bypass_suspended">Das ruht, solange Apps gesperrt sind.</string>
+</resources>

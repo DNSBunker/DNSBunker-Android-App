@@ -32,6 +32,22 @@ class BlockedLogTest {
         }
     }
 
+    @Test fun countsHowOftenEachAppAsked() {
+        val (mail, browser) = listOf(AskingApp("Mail", "test.mail"), AskingApp("Browser", "test.browser"))
+        for (app in listOf(mail, null, browser, mail)) BlockedLog.record("ad.example", DnsWire.BlockCategory.PRO, app = app)
+        BlockedLog.record("other.example", DnsWire.BlockCategory.PRO)
+        val (other, ad) = BlockedLog.entries.value
+        assertEquals(emptyMap<AskingApp, Int>(), other.apps)
+        assertEquals(4, ad.count)
+        assertEquals("the latest app comes first", listOf(mail to 2, browser to 1), ad.apps.toList())
+    }
+
+    @Test fun aBlockedAppDoesNotMarkTheDomainAsBlocked() {
+        val category = DnsWire.BlockCategory.APP
+        for (next in listOf(category, DnsWire.BlockCategory.PRO, category, DnsWire.BlockCategory.TIF)) BlockedLog.record("news.example", next)
+        assertEquals(listOf(DnsWire.BlockCategory.TIF to 2, category to 2), BlockedLog.entries.value.map { it.category to it.count })
+    }
+
     @Test fun disablingDuringWritesLeavesNoHistory() {
         val pool = Executors.newFixedThreadPool(4)
         val started = CountDownLatch(4)

@@ -24,7 +24,6 @@ import (
 	"time"
 	"unsafe"
 
-	"dnsbunker.local/quicbridge/wire"
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 )
@@ -35,7 +34,7 @@ type client struct {
 	address           net.IP
 	tls               *tls.Config
 	doqMu             sync.Mutex
-	doq               *quic.Conn
+	doq               *doqConn
 	h3                *http3.Transport
 	ctx               context.Context
 	cancel            context.CancelFunc
@@ -150,14 +149,20 @@ func create(fd C.int, ipValue string, peer string, rootsValue string, port int, 
 	if err != nil {
 		return 0
 	}
-	ctx, cancel := context.WithCancel(context.Background())
 	tlsConfig := &tls.Config{RootCAs: roots, ServerName: peer, MinVersion: tls.VersionTLS13}
 	if service {
 		tlsConfig.VerifyConnection = verifyService
 	}
-	c := &client{udp: udp, address: ip, ctx: ctx, cancel: cancel, tls: tlsConfig, port: port, path: path}
+	id := next.Add(1)
+	registry.Store(id, newClient(udp, ip, tlsConfig, port, path))
+	return C.longlong(id)
+}
+
+func newClient(udp net.PacketConn, ip net.IP, tlsConfig *tls.Config, port int, path string) *client {
+	ctx, cancel := context.WithCancel(context.Background())
+	c := &client{udp: udp, address: ip, ctx: ctx, cancel: cancel, tls: resumable(tlsConfig, "doq"), port: port, path: path}
 	c.transport = &quic.Transport{Conn: udp}
-	c.h3 = &http3.Transport{TLSClientConfig: c.tls.Clone(), QUICConfig: config(), DisableCompression: true, MaxResponseHeaderBytes: 16384,
+	c.h3 = &http3.Transport{TLSClientConfig: resumable(tlsConfig, http3.NextProtoH3), QUICConfig: config(), DisableCompression: true, MaxResponseHeaderBytes: 16384,
 		Dial: func(ctx context.Context, _ string, t *tls.Config, q *quic.Config) (*quic.Conn, error) {
 			start := time.Now()
 			conn, err := c.transport.Dial(ctx, &net.UDPAddr{IP: c.address, Port: c.portFor(1)}, t, q)
@@ -167,9 +172,7 @@ func create(fd C.int, ipValue string, peer string, rootsValue string, port int, 
 			}
 			return conn, err
 		}}
-	id := next.Add(1)
-	registry.Store(id, c)
-	return C.longlong(id)
+	return c
 }
 
 func (c *client) portFor(kind int) int {
@@ -182,16 +185,14 @@ func (c *client) portFor(kind int) int {
 	return 853
 }
 
-func (c *client) connection(ctx context.Context) (*quic.Conn, error) {
+func (c *client) connection(ctx context.Context) (*doqConn, error) {
 	c.doqMu.Lock()
 	defer c.doqMu.Unlock()
 	if c.doq != nil && c.doq.Context().Err() == nil {
 		return c.doq, nil
 	}
-	t := c.tls.Clone()
-	t.NextProtos = []string{"doq"}
 	start := time.Now()
-	conn, err := c.transport.Dial(ctx, &net.UDPAddr{IP: c.address, Port: c.portFor(0)}, t, config())
+	conn, err := dialDoq(ctx, c.transport, &net.UDPAddr{IP: c.address, Port: c.portFor(0)}, c.tls)
 	if err != nil {
 		return nil, err
 	}
@@ -200,26 +201,13 @@ func (c *client) connection(ctx context.Context) (*quic.Conn, error) {
 	c.doq = conn
 	return conn, nil
 }
-func exchangeDoq(ctx context.Context, conn *quic.Conn, query []byte) ([]byte, error) {
-	if len(query) < 12 || len(query) > 65535 {
-		return nil, errors.New("size")
-	}
-	stream, err := conn.OpenStreamSync(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer stream.CancelRead(0x3)
-	deadline, _ := ctx.Deadline()
-	stream.SetDeadline(deadline)
-	return wire.Exchange(stream, query)
-}
 func (c *client) query(ctx context.Context, kind int, q []byte) ([]byte, error) {
 	if kind == 0 {
 		conn, err := c.connection(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return exchangeDoq(ctx, conn, q)
+		return conn.exchange(ctx, q)
 	}
 	if kind != 1 {
 		return nil, errors.New("protocol")
@@ -312,7 +300,10 @@ func dnsbunker_close(id C.longlong) {
 	if !ok {
 		return
 	}
-	c := value.(*client)
+	value.(*client).close()
+}
+
+func (c *client) close() {
 	c.cancel()
 	c.h3.Close()
 	c.doqMu.Lock()

@@ -37,7 +37,22 @@ data class DnsSettings(
     val allowBypass: Boolean = true,
     val fallbackMode: FallbackMode = FallbackMode.KILLSWITCH,
     val fallbackServers: List<String> = emptyList(),
+    val domainRules: DomainRules = DomainRules(),
+    val appBlocks: AppBlocks = AppBlocks(),
+    val dnsBooster: Boolean = true,
+    val blocklists: BlocklistOptions = BlocklistOptions(),
 ) {
+    val ruleLimit: Int get() = if (blocklists.expert) Int.MAX_VALUE else DomainRules.LIMIT
+
+    val exceptionServer: FallbackServer? get() = domainRules.server?.let(FallbackServer::parse)
+        ?.takeIf { proxy == null || it.kind.supportsProxy }
+
+    val exceptionsUseNetwork: Boolean get() = domainRules.server == DomainRules.NETWORK && proxy == null
+
+    val answersExceptions: Boolean get() = exceptionsUseNetwork || exceptionServer != null
+
+    val activeAppBlocks: AppBlocks get() = appBlocks - tunnelExclusions
+
     val usableFallbackServers: List<FallbackServer> get() = fallbackServers.mapNotNull(FallbackServer::parse)
         .filter { proxy == null || it.kind.supportsProxy }.distinct()
 
@@ -134,6 +149,23 @@ class UserSettings(context: Context) {
         fallbackMode = FallbackMode.of(prefs.getString("fallback_mode", null)),
         fallbackServers = prefs.getString("fallback_servers", "").orEmpty().lines().map { it.trim() }
             .filter { FallbackServer.parse(it) != null }.take(FallbackServer.LIMIT),
+        domainRules = DomainRules(
+            allowed = prefs.getStringSet("allowed_domains", emptySet()).orEmpty().toSet(),
+            blocked = prefs.getStringSet("blocked_domains", emptySet()).orEmpty().toSet(),
+            server = prefs.getString("exception_server", null)?.takeIf(DomainRules::validServer),
+            blockedAlone = prefs.getStringSet("blocked_domains_alone", emptySet()).orEmpty().toSet(),
+        ),
+        appBlocks = AppBlocks(
+            wifi = prefs.getStringSet("blocked_apps_wifi", emptySet()).orEmpty().toSet(),
+            mobile = prefs.getStringSet("blocked_apps_mobile", emptySet()).orEmpty().toSet(),
+            local = prefs.getBoolean("blocked_apps_local", true),
+        ),
+        dnsBooster = prefs.getBoolean("dns_booster", true),
+        blocklists = BlocklistOptions(
+            updateHours = prefs.getInt("blocklist_hours", 12),
+            unmeteredOnly = prefs.getBoolean("blocklist_unmetered", true),
+            expert = prefs.getBoolean("expert_mode", false),
+        ),
     )
 
     fun update(transform: (DnsSettings) -> DnsSettings) = synchronized(settingsLock) {
@@ -159,6 +191,17 @@ class UserSettings(context: Context) {
             .putBoolean("allow_bypass", next.allowBypass)
             .putString("fallback_mode", next.fallbackMode.key)
             .putString("fallback_servers", next.fallbackServers.joinToString("\n"))
+            .putStringSet("allowed_domains", next.domainRules.allowed)
+            .putStringSet("blocked_domains", next.domainRules.blocked)
+            .putStringSet("blocked_domains_alone", next.domainRules.blockedAlone)
+            .putString("exception_server", next.domainRules.server)
+            .putStringSet("blocked_apps_wifi", next.appBlocks.wifi)
+            .putStringSet("blocked_apps_mobile", next.appBlocks.mobile)
+            .putBoolean("blocked_apps_local", next.appBlocks.local)
+            .putBoolean("dns_booster", next.dnsBooster)
+            .putInt("blocklist_hours", next.blocklists.updateHours)
+            .putBoolean("blocklist_unmetered", next.blocklists.unmeteredOnly)
+            .putBoolean("expert_mode", next.blocklists.expert)
             .remove("domain_history")
             .apply()
         value.value = next

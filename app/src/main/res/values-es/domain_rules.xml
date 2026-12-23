@@ -1,0 +1,31 @@
+<resources>
+    <string name="rules_title">Reglas de dominios</string>
+    <string name="rules_none">Bloquea o permite dominios por tu cuenta</string>
+    <string name="rules_summary">Bloqueados: %1$d · Permitidos: %2$d</string>
+    <string name="rules_body">Al bloquear, la app pregunta si también te refieres a los subdominios. Los dominios permitidos siempre los incluyen. Si coinciden varias reglas, se aplica la más específica.</string>
+    <string name="rules_domain">Dominio</string>
+    <string name="rules_block">Bloquear</string>
+    <string name="rules_allow">Permitir</string>
+    <string name="rules_subdomains">¿Bloquear también los subdominios?</string>
+    <string name="rules_subdomains_body">Con subdominios también bloqueas direcciones como www.%1$s. Si no, solo se bloquea %1$s.</string>
+    <string name="rules_subdomains_yes">Con subdominios</string>
+    <string name="rules_subdomains_no">Solo este dominio</string>
+    <string name="rules_alone">Sin subdominios</string>
+    <string name="rules_domain_invalid">Escribe un dominio público completo, por ejemplo example.org.</string>
+    <string name="rules_choose">Elige primero «Bloquear» o «Permitir» para este dominio.</string>
+    <string name="rules_full">Solo el modo experto permite más de %1$d dominios por lista. Lo encontrarás en tus listas de bloqueo.</string>
+    <string name="rules_blocked">Dominios bloqueados</string>
+    <string name="rules_allowed">Dominios permitidos</string>
+    <string name="rules_server">Servidor DNS para los dominios permitidos</string>
+    <string name="rules_server_body">DNSBunker filtra en su propio servidor, así que la app debe consultar los dominios permitidos en otro sitio. Tú decides dónde.</string>
+    <string name="rules_server_own">Tu propio servidor</string>
+    <string name="rules_server_own_body">Indica cualquier servidor DNS cifrado que no filtre.</string>
+    <string name="rules_server_operator">El operador ve tus consultas de estos dominios. El orden es alfabético y no es una recomendación. DNSBunker no se responsabiliza de los servidores de terceros.</string>
+    <string name="rules_server_network_body">Las consultas de dominios permitidos van sin cifrar al DNS de tu red, donde se pueden leer o modificar. Las demás consultas siguen en DNSBunker.</string>
+    <string name="rules_server_missing">Elige un servidor DNS para los dominios permitidos. Hasta entonces solo prevalecen sobre tus listas de bloqueo, y DNSBunker seguirá bloqueándolos.</string>
+    <string name="rule_allowed">Tu regla para %1$s permite este dominio. Android puede conservar la respuesta anterior unos minutos.</string>
+    <string name="rule_blocked">Tu regla para %1$s bloquea este dominio.</string>
+    <string name="rule_remove">Eliminar regla</string>
+    <string name="category_own">Regla propia</string>
+    <string name="blocked_apps">Solicitado recientemente por: %1$s</string>
+</resources>

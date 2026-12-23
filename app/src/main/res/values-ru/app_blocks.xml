@@ -1,0 +1,25 @@
+<resources>
+    <string name="blocked_by_app">По приложениям</string>
+    <string name="blocked_by_domain">По доменам</string>
+    <string name="blocked_app_domains">Домены: %1$d</string>
+    <string name="blocked_by_app_rule">Вы заблокировали приложение, отправившее запрос. Поэтому DNSBunker не стал искать этот домен.</string>
+    <string name="category_app">Блокировка приложения</string>
+    <string name="app_blocks_title">Блокировка приложений</string>
+    <string name="app_blocks_none">Нет заблокированных приложений.</string>
+    <string name="app_blocks_summary">Заблокировано: Wi-Fi — %1$d, мобильная сеть — %2$d</string>
+    <string name="app_blocks_body">Нажмите значок Wi-Fi или мобильной сети, чтобы заблокировать там приложение. Заблокированные приложения не получают там никакого доступа к сети. Для этого трафик всех приложений проходит через DNSBunker на вашем устройстве, поэтому батарея расходуется чуть быстрее. Когда DNSBunker выключен, блокировки не действуют. Нажмите «Готово», чтобы сохранить.</string>
+    <string name="app_blocks_resting">Во время паузы и в исключённых сетях Wi-Fi заблокированные приложения тоже остаются без сети.</string>
+    <string name="app_blocks_local">Блокировать и в локальной сети</string>
+    <string name="app_blocks_local_body">Тогда заблокированные приложения не смогут обращаться и к принтерам, телевизорам или роутеру. Отключите, если у других приложений возникают проблемы с устройствами в вашей сети.</string>
+    <string name="app_block_system_title">Заблокировать системное приложение?</string>
+    <string name="app_block_system_body">*Только для опытных пользователей:* «%1$s» — системное приложение. *Без доступа к сети могут перестать работать функции устройства*, например уведомления, обновления или вход в аккаунты, в том числе в других приложениях. Снимите блокировку, если что-то перестанет работать.</string>
+    <string name="app_block_system_confirm">Всё равно заблокировать</string>
+    <string name="filter_blocked">Только заблокированные (%1$d)</string>
+    <string name="app_block_wifi">Блокировать %1$s в сети Wi-Fi</string>
+    <string name="app_block_mobile">Блокировать %1$s в мобильной сети</string>
+    <string name="app_blocked">Заблокировано</string>
+    <string name="app_blocked_wifi">Заблокировано в сети Wi-Fi</string>
+    <string name="app_blocked_mobile">Заблокировано в мобильной сети</string>
+    <string name="app_excluded">Исключено, обходит DNSBunker</string>
+    <string name="bypass_suspended">Не действует, пока есть заблокированные приложения.</string>
+</resources>

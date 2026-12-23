@@ -15,4 +15,5 @@
     <string name="stats_persist_error">No se pudo actualizar el almacenamiento cifrado. Intenta borrar de nuevo los datos guardados.</string>
     <string name="stats_persist_delete">Borrar estadísticas guardadas</string>
     <string name="stats_persist_unsupported">El almacenamiento cifrado requiere Android 6 o posterior.</string>
+    <string name="advanced_stats_own">Reglas y listas propias</string>
 </resources>
