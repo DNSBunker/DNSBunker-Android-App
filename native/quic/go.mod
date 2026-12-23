@@ -3,7 +3,7 @@ module dnsbunker.local/quicbridge
 go 1.27.5
 
 require (
-	github.com/quic-go/quic-go v0.65.0
+	github.com/quic-go/quic-go v0.67.0
 	gvisor.dev/gvisor v0.0.0-20261123204041-0d93122549be
 )
 
