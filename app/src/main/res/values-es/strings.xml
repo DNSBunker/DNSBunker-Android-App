@@ -118,8 +118,8 @@
     <string name="private_dns_action">Ajustes de red de Android</string>
     <string name="category_pro">Anuncios y rastreo · HaGeZi Pro</string>
     <string name="category_tif">Estafas y malware · HaGeZi TIF</string>
-    <string name="category_other">Sin zona de filtro indicada</string>
-    <string name="category_explainer">HaGeZi Pro filtra publicidad y rastreo. HaGeZi TIF y DNSBunker CTI filtran phishing, estafas y malware. Cada consulta bloqueada cuenta una vez en la lista indicada por el servidor. Un bloqueo no demuestra un ataque.</string>
+    <string name="category_other">Otros bloqueos</string>
+    <string name="category_explainer">HaGeZi Pro filtra publicidad y rastreo. HaGeZi TIF y DNSBunker CTI filtran phishing, estafas y malware. Cada consulta bloqueada cuenta una vez en la lista indicada por el servidor. Los bloqueos de CTI figuran en «Otros bloqueos». Un bloqueo no demuestra un ataque.</string>
     <string name="connect_latency">Establecimiento de conexión</string>
     <string name="warm_latency">Respuesta DNS en conexión abierta</string>
     <string name="wall_latency">Espera total</string>
@@ -283,7 +283,6 @@
     <string name="live_checking">Comprobando la protección</string>
     <string name="vpn_consent_needed">Autoriza la VPN para que Android muestre DNSBunker.</string>
     <string name="settings_unavailable">Android no pudo abrir estos ajustes.</string>
-    <string name="category_cti">Phishing y malware · DNSBunker CTI</string>
     <string name="cti_report_body">¿Se bloqueó %1$s por error? El formulario de CTI se abre en GitHub sin el dominio. Comparte solo nombres de host públicos.</string>
     <string name="fallback_responsibility">El proveedor de respaldo puede ver tus consultas DNS. El operador de DNSBunker no se responsabiliza de los servidores DNS de terceros, su disponibilidad, filtros ni prácticas de privacidad.</string>
     <string name="fallback_presets">Preajustes · DNS sobre HTTPS</string>

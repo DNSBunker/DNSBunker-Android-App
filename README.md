@@ -21,7 +21,7 @@ The protection screen shows the current connection and the last DNS result. A sh
 - Picks the protocol per network automatically from measured speed and stability, remembers what worked on each Wi-Fi and on mobile data, and asks a second protocol in parallel when the first one stalls
 - Small in-memory DNS cache (2,048 answers) that briefly serves recently expired answers when the mobile connection stalls
 - Optional comprehensive mode: an on-device gVisor network stack also redirects apps that send DNS to public servers on port 53; there is no remote VPN exit and no TLS interception
-- Session statistics kept only in memory: answered and blocked queries, HaGeZi Pro, HaGeZi TIF and DNSBunker CTI categories, response times
+- Session statistics kept only in memory: answered and blocked queries, HaGeZi Pro and HaGeZi TIF categories, other blocks, response times
 - Wi-Fi exceptions, app exceptions including system apps such as Android Auto, local name protection (`home.arpa`, `.local`, `fritz.box`, private reverse zones and, on trusted Wi-Fi, the router's DHCP search domain if it is a private name) and optional router DNS for trusted Wi-Fi networks
 - Pause for 5, 15 or 60 minutes from the app or the notification. Wi-Fi sign-in uses a separate, time-limited exception for the Android sign-in app.
 - Optional list of recently blocked domains (memory only) with links to Listseek for HaGeZi and GitHub for CTI. The CTI report form opens without sending the selected domain

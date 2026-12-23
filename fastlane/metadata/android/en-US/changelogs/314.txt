@@ -1,0 +1,6 @@
+- Statistics no longer show a separate CTI counter. CTI blocks still count and appear under “Other blocks”. Protection is unchanged.
+- A pause now ends on time even if the clock is set back.
+- Diagnostics and server address checks resume after a clock change.
+- Less work per DNS query.
+
+Update directly from 0.3.9 or later. Older versions require a reinstall.

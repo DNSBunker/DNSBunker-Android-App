@@ -671,7 +671,6 @@ private fun Impact(status: RuntimeSnapshot) {
         if (status.blocked > 0) {
             CategoryLine(stringResource(R.string.category_pro), number.format(status.blockedPro))
             CategoryLine(stringResource(R.string.category_tif), number.format(status.blockedTif))
-            CategoryLine(stringResource(R.string.category_cti), number.format(status.blockedCti))
             if (status.blockedOther > 0) CategoryLine(stringResource(R.string.category_other), number.format(status.blockedOther))
         }
         Hint(stringResource(if (status.blocked == 0L) R.string.impact_empty else R.string.impact_explainer))

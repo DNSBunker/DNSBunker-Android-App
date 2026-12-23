@@ -118,8 +118,8 @@
     <string name="private_dns_action">Android network settings</string>
     <string name="category_pro">Ads &amp; tracking · HaGeZi Pro</string>
     <string name="category_tif">Scams &amp; malware · HaGeZi TIF</string>
-    <string name="category_other">No reported filter zone</string>
-    <string name="category_explainer">HaGeZi Pro filters ads and tracking. HaGeZi TIF and DNSBunker CTI filter phishing, scams and malware. Each blocked query counts once under the filter reported by the server. A block alone does not prove an attack.</string>
+    <string name="category_other">Other blocks</string>
+    <string name="category_explainer">HaGeZi Pro filters ads and tracking. HaGeZi TIF and DNSBunker CTI filter phishing, scams and malware. Each blocked query counts once under the filter reported by the server. CTI blocks are included in “Other blocks”. A block alone does not prove an attack.</string>
     <string name="connect_latency">Connection setup</string>
     <string name="warm_latency">Warm DNS response</string>
     <string name="wall_latency">Total wait time</string>
@@ -282,7 +282,6 @@
     <string name="live_checking">Checking protection</string>
     <string name="vpn_consent_needed">Allow the VPN connection so Android can list DNSBunker.</string>
     <string name="settings_unavailable">Android could not open these settings.</string>
-    <string name="category_cti">Phishing &amp; malware · DNSBunker CTI</string>
     <string name="cti_report_body">Was %1$s blocked by mistake? The DNSBunker CTI form opens on GitHub without the domain. Only share public hostnames.</string>
     <string name="fallback_responsibility">The fallback provider can see your DNS queries. The DNSBunker operator is not responsible for third-party DNS servers, their availability, filtering or privacy practices.</string>
     <string name="fallback_presets">Presets · DNS over HTTPS</string>

@@ -14,8 +14,8 @@ android {
         applicationId = "org.dnsbunker.android"
         minSdk = 21
         targetSdk = 36
-        versionCode = 313
-        versionName = "0.3.13"
+        versionCode = 314
+        versionName = "0.3.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

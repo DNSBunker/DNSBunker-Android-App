@@ -105,7 +105,7 @@ class ScreenPreviewTest {
             val blocked = counts.map { it / 6 }
             AppState.update {
                 RuntimeSnapshot(status = ProtectionStatus.ACTIVE, underlayAvailable = true, transport = "DoH/2 · SNI",
-                    androidValidated = true, queries = counts.sum(), blocked = blocked.sum(), blockedPro = blocked.sum() - 88, blockedTif = 78, blockedCti = 10,
+                    androidValidated = true, queries = counts.sum(), blocked = blocked.sum(), blockedPro = blocked.sum() - 88, blockedTif = 78, blockedOther = 10,
                     recentActivity = counts, recentBlocked = blocked,
                     warmSamples = 910, warmTotalMillis = 18200, cacheHits = 561, lastActivity = DnsActivity.ANSWERED,
                     lastActivityMillis = System.currentTimeMillis())

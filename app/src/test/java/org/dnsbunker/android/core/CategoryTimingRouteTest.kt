@@ -42,16 +42,16 @@ class CategoryTimingRouteTest {
   assertEquals(DnsWire.BlockCategory.OTHER,DnsWire.blockCategory(ede))
   assertEquals(DnsWire.BlockCategory.NONE,DnsWire.blockCategory(response("cti.rpz.dnsbunker.org.example")))
  }
- @Test fun ctiCountsCachedAndLiveQueriesOnceAndResets(){
+ @Test fun ctiBlocksCountAsOtherForCachedAndLiveQueriesAndReset(){
   AppState.resetStatistics()
   for(cached in listOf(false,true)) AppState.recordQuery(10,true,DnsWire.BlockCategory.CTI,cached=cached)
   val state=AppState.snapshot.value
-  assertEquals(2L,state.blockedCti)
+  assertEquals(0L,state.blockedPro+state.blockedTif)
   assertEquals(2L,state.blocked)
-  assertEquals(0L,state.blockedOther)
+  assertEquals(2L,state.blockedOther)
   assertEquals(1L,state.cacheHits)
   AppState.resetStatistics()
-  assertEquals(0L,AppState.snapshot.value.blockedCti)
+  assertEquals(0L,AppState.snapshot.value.blockedOther)
  }
  @Test fun recordedDnsBunkerSoaWithoutEdeCountsAsPro(){
   val hex=javaClass.getResource("/pro-nxdomain.hex")!!.readText().trim()

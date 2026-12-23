@@ -330,23 +330,24 @@ object DnsWire {
 
     fun firstQuestionName(query: ByteArray): String {
         require(query.size >= 17 && u16(query, 4) == 1) { "unsupported DNS question" }
-        val labels = mutableListOf<String>()
+        val name = StringBuilder(64)
+        var labels = 0
         var cursor = 12
         while (true) {
-            require(cursor < query.size && labels.size < 128)
+            require(cursor < query.size && labels < 128)
             val length = query[cursor++].toInt() and 255
             if (length == 0) break
             require(length in 1..63 && cursor + length <= query.size)
-            require(query.sliceArray(cursor until cursor + length).all {
-                val c = it.toInt() and 255
-                c in 33..126 && c != 46 && c != 92
-            }) { "ambiguous DNS label" }
             require(cursor + length - 12 + 1 <= 255) { "DNS name too long" }
-            labels += query.copyOfRange(cursor, cursor + length).toString(Charsets.US_ASCII)
-            cursor += length
+            if (labels++ > 0) name.append('.')
+            repeat(length) {
+                val c = query[cursor++].toInt() and 255
+                require(c in 33..126 && c != 46 && c != 92) { "ambiguous DNS label" }
+                name.append((if (c in 65..90) c + 32 else c).toChar())
+            }
         }
         require(cursor + 4 <= query.size)
-        return labels.joinToString(".").lowercase(java.util.Locale.ROOT)
+        return name.toString()
     }
 
     fun servfail(query: ByteArray): ByteArray {

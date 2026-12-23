@@ -115,6 +115,8 @@ class DnsVpnService : VpnService() {
     private var tunnelExcluded:Set<String> = emptySet()
     private var tunnelBypass = false
     private var pauseJob: Job? = null
+    private var pauseMark = 0L
+    private var pauseEnd = 0L
     @Volatile private var portalNetwork: Network? = null
     private var portalJob: Job? = null
     private var portalProxy: AppProxy? = null
@@ -128,7 +130,7 @@ class DnsVpnService : VpnService() {
     private fun allowSleep() { try { if (wake.isHeld) wake.release() } catch (_: Exception) { } }
     private fun settling() = SystemClock.elapsedRealtime() - lastNetworkChange < SETTLE_MS
     @Volatile private var diagnosisJob: Job? = null
-    private var lastDiagnosis = 0L
+    private var lastDiagnosis = -60_000L
     private val networkEpoch = AtomicLong(0)
     private val capabilities = ConcurrentHashMap<Network, NetworkCapabilities>()
     private val networkManager by lazy { getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager }
@@ -411,11 +413,11 @@ class DnsVpnService : VpnService() {
                 return START_NOT_STICKY
             }
             ACTION_PAUSE -> {
-                val minutes = intent.getIntExtra(EXTRA_MINUTES, 15).coerceIn(1, 240)
+                val minutes = intent.getIntExtra(EXTRA_MINUTES, 15).coerceIn(1, PauseAlarm.MAX_MINUTES)
                 if (!lockdownEnabled) {
                     val until = System.currentTimeMillis() + minutes * 60_000L
                     settings.setPausedUntil(until)
-                    PauseAlarm.schedule(this, until)
+                    PauseAlarm.schedule(this, minutes * 60_000L)
                 }
                 scope.launch { reconcile() }
             }
@@ -590,7 +592,13 @@ class DnsVpnService : VpnService() {
             fallbackTests = if (clearTests) emptyMap() else it.fallbackTests,
             underlayValidated=caps?.let { validated(it) }==true) }
         val pausedUntil = settings.pausedUntil()
-        val paused = !locked && pausedUntil > System.currentTimeMillis()
+        val pauseLeft = PauseAlarm.remaining(pausedUntil, System.currentTimeMillis())
+        if (pausedUntil != pauseMark) {
+            pauseMark = pausedUntil
+            pauseEnd = SystemClock.elapsedRealtime() + pauseLeft
+        }
+        val pauseMillis = minOf(pauseLeft, pauseEnd - SystemClock.elapsedRealtime())
+        val paused = !locked && pauseMillis > 0
         if (pausedUntil != 0L && !paused) { settings.setPausedUntil(0); PauseAlarm.cancel(this) }
         if (paused) {
             portalJob?.cancel()
@@ -603,9 +611,14 @@ class DnsVpnService : VpnService() {
             AppState.update { it.copy(status = ProtectionStatus.PAUSED, transport = "—", pausedUntil = pausedUntil, networkDomains = emptyList(),
                 serverStatus = ServerStatus.UNKNOWN, serverMessage = null, detail = getString(R.string.paused_detail, time)) }
             refreshNotification(getString(R.string.paused_notification, time))
+            PauseAlarm.schedule(this, pauseMillis)
             pauseJob?.cancel()
             pauseJob = scope.launch {
-                while (isActive && System.currentTimeMillis() < pausedUntil) delay((pausedUntil - System.currentTimeMillis()).coerceIn(1_000L, 30_000L))
+                while (isActive) {
+                    val left = minOf(PauseAlarm.remaining(pausedUntil, System.currentTimeMillis()), pauseEnd - SystemClock.elapsedRealtime())
+                    if (left <= 0) break
+                    delay(left.coerceIn(1_000L, 30_000L))
+                }
                 reconcile()
             }
             return@withLock
@@ -887,7 +900,7 @@ class DnsVpnService : VpnService() {
         if (AppState.snapshot.value.captivePortal || "SNI" !in selection.identities ||
             !selection.compatible(settings.proxy() != null, NativeQuic.available)) return
         val underlay = activeNetwork ?: return
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         if (diagnosisJob?.isActive == true || now - lastDiagnosis < 60_000L) return
         lastDiagnosis = now
         val epoch = networkEpoch.get()
@@ -951,7 +964,7 @@ class DnsVpnService : VpnService() {
     }
 
     private fun refreshEndpoints(client: DnsClient) {
-        if (System.currentTimeMillis() - DnsEndpoint.lastRefresh < 12 * 3_600_000L) return
+        if (!DnsEndpoint.refreshDue(System.currentTimeMillis())) return
         scope.launch { if (client.refreshEndpoints() && client === resolver) reconcile(renewResolver = true) }
     }
 
@@ -1090,6 +1103,7 @@ class DnsVpnService : VpnService() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (stopping) return
         val snapshot = AppState.snapshot.value
         val detail = if (snapshot.usingFallback) {
             snapshot.fallbackServer?.let { getString(R.string.fallback_custom_detail, it) } ?: getString(R.string.fallback_detail)

@@ -118,8 +118,8 @@
     <string name="private_dns_action">Paramètres réseau Android</string>
     <string name="category_pro">Publicité et pistage · HaGeZi Pro</string>
     <string name="category_tif">Arnaques et logiciels malveillants · HaGeZi TIF</string>
-    <string name="category_other">Sans zone de filtre indiquée</string>
-    <string name="category_explainer">HaGeZi Pro filtre la publicité et le pistage. HaGeZi TIF et DNSBunker CTI filtrent les arnaques, l’hameçonnage et les logiciels malveillants. Chaque requête bloquée compte une fois pour la liste indiquée par le serveur. Un blocage ne prouve pas une attaque.</string>
+    <string name="category_other">Autres blocages</string>
+    <string name="category_explainer">HaGeZi Pro filtre la publicité et le pistage. HaGeZi TIF et DNSBunker CTI filtrent les arnaques, l’hameçonnage et les logiciels malveillants. Chaque requête bloquée compte une fois pour la liste indiquée par le serveur. Les blocages CTI figurent dans « Autres blocages ». Un blocage ne prouve pas une attaque.</string>
     <string name="connect_latency">Établissement de connexion</string>
     <string name="warm_latency">Réponse DNS à chaud</string>
     <string name="wall_latency">Temps d’attente total</string>
@@ -283,7 +283,6 @@
     <string name="live_checking">Vérification de la protection</string>
     <string name="vpn_consent_needed">Autorisez le VPN pour que DNSBunker apparaisse dans Android.</string>
     <string name="settings_unavailable">Android ne peut pas ouvrir ces paramètres.</string>
-    <string name="category_cti">Hameçonnage et logiciels malveillants · DNSBunker CTI</string>
     <string name="cti_report_body">%1$s est bloqué par erreur ? Le formulaire CTI s’ouvre sur GitHub sans le domaine. Ne partagez que des noms d’hôtes publics.</string>
     <string name="fallback_responsibility">Le fournisseur de secours peut voir tes requêtes DNS. L’opérateur de DNSBunker n’est pas responsable des serveurs DNS tiers, de leur disponibilité, de leurs filtres ou de leurs pratiques de confidentialité.</string>
     <string name="fallback_presets">Préréglages · DNS sur HTTPS</string>

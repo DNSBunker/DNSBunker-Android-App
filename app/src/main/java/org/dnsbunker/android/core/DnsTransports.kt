@@ -9,6 +9,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.*
@@ -27,7 +28,9 @@ object DnsEndpoint {
     @Volatile var addresses: List<InetAddress> = fallback
         private set
     @Volatile private var prefs: android.content.SharedPreferences? = null
-    @Volatile private var lastBootstrap = 0L
+    private const val BOOTSTRAP_MS = 10 * 60_000L
+    private const val REFRESH_MS = 12 * 3_600_000L
+    @Volatile private var lastBootstrap = -BOOTSTRAP_MS
     @Volatile var lastRefresh = 0L
         private set
 
@@ -39,6 +42,8 @@ object DnsEndpoint {
         val saved = store.getString("addresses", null)?.split(',')?.mapNotNull { literal(it) }.orEmpty()
         if (saved.isNotEmpty()) addresses = select(saved + fallback)
     }
+
+    internal fun refreshDue(now: Long, last: Long = lastRefresh): Boolean = last > now || now - last >= REFRESH_MS
 
     fun literal(text: String): InetAddress? {
         val value = text.trim()
@@ -82,8 +87,8 @@ object DnsEndpoint {
 
     internal fun bootstrap(service: VpnService, network: Network, pending: PendingConnections, current: () -> Boolean): Boolean {
         if (!current()) return false
-        val now = System.currentTimeMillis()
-        if (now - lastBootstrap < 10 * 60_000L) return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastBootstrap < BOOTSTRAP_MS) return false
         lastBootstrap = now
         val found = runCatching { network.getAllByName(HOST).toList() }.getOrDefault(emptyList())
         val sockets = ProtectedSockets(service, network)
@@ -171,6 +176,17 @@ interface DnsTransport : Closeable {
 }
 class DnsOverHttps(sockets: ProtectedSockets, private val ipIdentity: Boolean = false) : DnsTransport {
     override val name = "DoH/2 · " + if (ipIdentity) "IP" else "SNI"
+    private companion object {
+        val DNS_MESSAGE = "application/dns-message".toMediaType()
+        val HOST_URL = listOf("https://${DnsEndpoint.HOST}/dns-query".toHttpUrl())
+    }
+    @Volatile private var literalUrls: Pair<List<InetAddress>, List<HttpUrl>>? = null
+    private fun urls(): List<HttpUrl> {
+        if (!ipIdentity) return HOST_URL
+        val addresses = DnsEndpoint.addresses
+        literalUrls?.let { if (it.first === addresses) return it.second }
+        return addresses.map { DnsEndpoint.url(it).toHttpUrl() }.also { literalUrls = addresses to it }
+    }
     private val lifecycle=Any()
     @Volatile private var closed=false
     private val activeCalls: MutableSet<Call> = java.util.Collections.newSetFromMap(ConcurrentHashMap<Call, Boolean>())
@@ -202,10 +218,10 @@ class DnsOverHttps(sockets: ProtectedSockets, private val ipIdentity: Boolean = 
             }
         }).connectTimeout(2,TimeUnit.SECONDS).readTimeout(3,TimeUnit.SECONDS).callTimeout(4,TimeUnit.SECONDS)
         .followRedirects(false).followSslRedirects(false).build()
-    private suspend fun queryUrl(url:String,message:ByteArray):DnsExchange = suspendCancellableCoroutine { continuation ->
+    private suspend fun queryUrl(url:HttpUrl,message:ByteArray):DnsExchange = suspendCancellableCoroutine { continuation ->
         val timing=Timing()
         val request=Request.Builder().tag(Timing::class.java,timing).url(url).header("Accept","application/dns-message")
-            .post(message.toRequestBody("application/dns-message".toMediaType())).build()
+            .post(message.toRequestBody(DNS_MESSAGE)).build()
         val call=http.newCall(request)
         synchronized(lifecycle) {
             if(closed) {continuation.resumeWithException(IOException("DoH closed"));return@suspendCancellableCoroutine}
@@ -233,8 +249,7 @@ class DnsOverHttps(sockets: ProtectedSockets, private val ipIdentity: Boolean = 
     }
     override suspend fun query(message: ByteArray): ByteArray = exchange(message).answer
     override suspend fun exchange(message:ByteArray):DnsExchange {
-        val urls=if(ipIdentity)DnsEndpoint.addresses.map(DnsEndpoint::url)else listOf("https://dnsbunker.org/dns-query")
-        return firstSuccess(urls.map {url->suspend {queryUrl(url,message)}})
+        return firstSuccess(urls().map {url->suspend {queryUrl(url,message)}})
     }
     override fun close() {
         synchronized(lifecycle){closed=true;for(call in activeCalls)call.cancel();activeCalls.clear()}

@@ -118,8 +118,8 @@
     <string name="private_dns_action">Сетевые настройки Android</string>
     <string name="category_pro">Реклама и слежка · HaGeZi Pro</string>
     <string name="category_tif">Мошенничество и вредоносное ПО · HaGeZi TIF</string>
-    <string name="category_other">Зона фильтра не указана</string>
-    <string name="category_explainer">HaGeZi Pro фильтрует рекламу и слежение. HaGeZi TIF и DNSBunker CTI фильтруют фишинг, мошенничество и вредоносное ПО. Каждый заблокированный запрос учитывается один раз по списку, указанному сервером. Блокировка сама по себе не доказывает атаку.</string>
+    <string name="category_other">Другие блокировки</string>
+    <string name="category_explainer">HaGeZi Pro фильтрует рекламу и слежение. HaGeZi TIF и DNSBunker CTI фильтруют фишинг, мошенничество и вредоносное ПО. Каждый заблокированный запрос учитывается один раз по списку, указанному сервером. Блокировки CTI входят в «Другие блокировки». Блокировка сама по себе не доказывает атаку.</string>
     <string name="connect_latency">Установка соединения</string>
     <string name="warm_latency">DNS-ответ по готовому соединению</string>
     <string name="wall_latency">Общее время ожидания</string>
@@ -284,7 +284,6 @@
     <string name="live_checking">Проверка защиты</string>
     <string name="vpn_consent_needed">Разрешите VPN, чтобы Android показал DNSBunker в списке.</string>
     <string name="settings_unavailable">Android не удалось открыть эти настройки.</string>
-    <string name="category_cti">Фишинг и вредоносное ПО · DNSBunker CTI</string>
     <string name="cti_report_body">Домен %1$s заблокирован по ошибке? Форма CTI откроется на GitHub без имени домена. Указывайте только публичные имена узлов.</string>
     <string name="fallback_responsibility">Резервный оператор видит ваши DNS-запросы. Оператор DNSBunker не отвечает за сторонние DNS-серверы, их доступность, фильтрацию и конфиденциальность данных.</string>
     <string name="fallback_presets">Готовые серверы · DNS через HTTPS</string>

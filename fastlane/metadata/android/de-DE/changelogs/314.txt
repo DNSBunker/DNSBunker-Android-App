@@ -1,0 +1,6 @@
+- Die Statistik hat keinen eigenen CTI-Zähler mehr. CTI-Sperren zählen weiter mit und stehen unter „Weitere Sperren“. Der Schutz bleibt gleich.
+- Eine Pause endet pünktlich, auch wenn die Uhr zurückgestellt wird.
+- Diagnose und Serveradressen werden nach einer Uhrumstellung wieder geprüft.
+- Weniger Rechenarbeit pro DNS-Anfrage.
+
+Direktes Update ab 0.3.9. Sonst neu installieren.

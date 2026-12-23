@@ -10,7 +10,7 @@
 
 <p><b>Made for everyday use</b></p>
 <ul>
-<li>One switch to turn protection on, with a clear status and live statistics: answered and blocked queries, filter categories (HaGeZi Pro, HaGeZi TIF and DNSBunker CTI) and response times.</li>
+<li>One switch to turn protection on, with a clear status and live statistics: answered and blocked queries, filter categories (HaGeZi Pro and HaGeZi TIF) and response times.</li>
 <li>App and Wi-Fi exceptions. Orbot, SOCKS5 and HTTP CONNECT suspend Wi-Fi exceptions, router DNS and network bypass.</li>
 <li>Choose what happens when DNSBunker cannot be reached: killswitch (default), the network’s DNS or your own encrypted servers (DoH, DoH/3, DoT, DoQ).</li>
 <li>Picks the fastest and most stable protocol per network automatically and keeps a small answer cache for patchy mobile connections.</li>

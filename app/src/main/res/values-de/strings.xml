@@ -118,8 +118,8 @@
     <string name="private_dns_action">Android-Netzwerkeinstellungen</string>
     <string name="category_pro">Werbung &amp; Tracking · HaGeZi Pro</string>
     <string name="category_tif">Betrug &amp; Schadsoftware · HaGeZi TIF</string>
-    <string name="category_other">Ohne gemeldete Filterzone</string>
-    <string name="category_explainer">HaGeZi Pro filtert Werbung und Tracking. HaGeZi TIF und DNSBunker CTI filtern Phishing, Betrug und Schadsoftware. Jede gesperrte Anfrage zählt einmal für die vom Server gemeldete Liste. Eine Sperre allein belegt keinen Angriff.</string>
+    <string name="category_other">Weitere Sperren</string>
+    <string name="category_explainer">HaGeZi Pro filtert Werbung und Tracking. HaGeZi TIF und DNSBunker CTI filtern Phishing, Betrug und Schadsoftware. Jede gesperrte Anfrage zählt einmal für die vom Server gemeldete Liste. CTI-Sperren stehen unter „Weitere Sperren“. Eine Sperre allein belegt keinen Angriff.</string>
     <string name="connect_latency">Verbindungsaufbau</string>
     <string name="warm_latency">Warme DNS-Antwort</string>
     <string name="wall_latency">Gesamte Wartezeit</string>
@@ -282,7 +282,6 @@
     <string name="live_checking">Schutz wird geprüft</string>
     <string name="vpn_consent_needed">Erlaube die VPN-Verbindung, damit Android DNSBunker anzeigt.</string>
     <string name="settings_unavailable">Android konnte diese Einstellungen nicht öffnen.</string>
-    <string name="category_cti">Phishing &amp; Schadsoftware · DNSBunker CTI</string>
     <string name="cti_report_body">Wurde %1$s versehentlich gesperrt? Das CTI-Formular öffnet sich auf GitHub ohne die Domain. Teile dort nur öffentliche Hostnamen.</string>
     <string name="fallback_responsibility">Der Ersatzanbieter sieht deine DNS-Anfragen. Der Betreiber von DNSBunker ist für fremde DNS-Server, deren Verfügbarkeit, Filterung und Datenschutz nicht verantwortlich.</string>
     <string name="fallback_presets">Vorlagen · DNS über HTTPS</string>

@@ -6,17 +6,23 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import org.dnsbunker.android.core.UserSettings
 
 object PauseAlarm {
+    const val MAX_MINUTES = 240
+
+    internal fun remaining(until: Long, now: Long): Long = (until - now).takeIf { until > now && it <= MAX_MINUTES * 60_000L } ?: 0L
+
     private fun intent(context: Context) = PendingIntent.getBroadcast(context, 30, Intent(context, PauseReceiver::class.java),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    fun schedule(context: Context, at: Long) {
+    fun schedule(context: Context, delayMillis: Long) {
+        val at = SystemClock.elapsedRealtime() + delayMillis
         val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (Build.VERSION.SDK_INT >= 23) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(context))
-        else alarms.set(AlarmManager.RTC_WAKEUP, at, intent(context))
+        if (Build.VERSION.SDK_INT >= 23) alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, intent(context))
+        else alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, intent(context))
     }
 
     fun cancel(context: Context) {
