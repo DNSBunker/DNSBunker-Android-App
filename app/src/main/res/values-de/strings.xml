@@ -42,7 +42,7 @@
     <string name="statistics_title">Lokale Statistik</string>
     <string name="failure_count">Fehler</string>
     <string name="watchdog">Verbindungswächter</string>
-    <string name="statistics_body">Als blockiert zählt eine Antwort, die DNSBunker als gesperrt markiert (HaGeZi Pro, HaGeZi TIF, DNSBunker CTI oder DNSBunkers eigene Liste). Eine Domain, die es einfach nicht gibt, zählt nicht. Prüfanfragen der App sind ausgenommen.</string>
+    <string name="statistics_body">Als blockiert zählt eine Antwort, die DNSBunker als gesperrt markiert (HaGeZi Pro, HaGeZi TIF oder DNSBunkers eigene Liste). Eine Domain, die es einfach nicht gibt, zählt nicht. Prüfanfragen der App sind ausgenommen.</string>
     <string name="padding_title">DNS-Anfragen auffüllen</string>
     <string name="padding_body">EDNS-Padding gleicht Anfragegrößen in 128-Byte-Schritten an. Domainnamen werden dadurch nicht verborgen.</string>
     <string name="watchdog_body">DNS-Auflösung regelmäßig prüfen und bei Verbindungsfehlern eine Wiederherstellung versuchen.</string>
@@ -119,7 +119,7 @@
     <string name="category_pro">Werbung &amp; Tracking · HaGeZi Pro</string>
     <string name="category_tif">Betrug &amp; Schadsoftware · HaGeZi TIF</string>
     <string name="category_other">Weitere Sperren</string>
-    <string name="category_explainer">HaGeZi Pro filtert Werbung und Tracking. HaGeZi TIF und DNSBunker CTI filtern Phishing, Betrug und Schadsoftware. Jede gesperrte Anfrage zählt einmal für die vom Server gemeldete Liste. CTI-Sperren stehen unter „Weitere Sperren“. Eine Sperre allein belegt keinen Angriff.</string>
+    <string name="category_explainer">HaGeZi Pro filtert Werbung und Tracking. HaGeZi TIF filtert Phishing, Betrug und Schadsoftware. Jede gesperrte Anfrage zählt einmal für die vom Server gemeldete Liste. Eine Sperre allein belegt keinen Angriff.</string>
     <string name="connect_latency">Verbindungsaufbau</string>
     <string name="warm_latency">Warme DNS-Antwort</string>
     <string name="wall_latency">Gesamte Wartezeit</string>
@@ -239,7 +239,7 @@
     <string name="about_ads_title">Weniger Werbung und Tracking</string>
     <string name="about_ads_body">Werbe- und Tracking-Adressen aus der HaGeZi-Pro-Liste werden gar nicht erst erreicht, egal ob in Apps, Spielen oder im Browser. Das spart auch Datenvolumen und Akku.</string>
     <string name="about_threats_title">Schutz vor Betrug und Schadsoftware</string>
-    <string name="about_threats_body">Phishing-, Betrugs- und Schadsoftware-Seiten aus den Listen HaGeZi TIF und DNSBunker CTI werden gesperrt, bevor eine Verbindung entsteht.</string>
+    <string name="about_threats_body">Phishing-, Betrugs- und Schadsoftware-Seiten aus dem HaGeZi Threat Intelligence Feed werden gesperrt, bevor eine Verbindung entsteht.</string>
     <string name="about_privacy_title">Mehr Privatsphäre</string>
     <string name="about_privacy_body">Dein Netzwerk kann die für DNSBunker verschlüsselten Anfragen nicht lesen. Wenn du System-DNS als Ersatz oder lokales Router-DNS aktivierst, kann das Netzwerk diese Anfragen mitlesen.</string>
     <string name="about_how">So funktioniert’s: Bevor eine App etwas lädt, fragt sie nach der Adresse (DNS), ähnlich wie im Telefonbuch. DNSBunker beantwortet diese Fragen und lässt unerwünschte Adressen ins Leere laufen. Dein übriger Verkehr geht direkt ins Internet.</string>
@@ -282,7 +282,6 @@
     <string name="live_checking">Schutz wird geprüft</string>
     <string name="vpn_consent_needed">Erlaube die VPN-Verbindung, damit Android DNSBunker anzeigt.</string>
     <string name="settings_unavailable">Android konnte diese Einstellungen nicht öffnen.</string>
-    <string name="cti_report_body">Wurde %1$s versehentlich gesperrt? Das CTI-Formular öffnet sich auf GitHub ohne die Domain. Teile dort nur öffentliche Hostnamen.</string>
     <string name="fallback_responsibility">Der Ersatzanbieter sieht deine DNS-Anfragen. Der Betreiber von DNSBunker ist für fremde DNS-Server, deren Verfügbarkeit, Filterung und Datenschutz nicht verantwortlich.</string>
     <string name="fallback_presets">Vorlagen · DNS über HTTPS</string>
     <string name="fallback_order">Serverreihenfolge</string>

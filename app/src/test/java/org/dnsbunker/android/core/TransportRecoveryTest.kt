@@ -30,6 +30,22 @@ class TransportRecoveryTest {
         assertEquals(quic, policy.order(names).first())
     }
 
+    @Test fun blockedQuicIsProbedLessOftenOnlyWhileHttpsWorks() {
+        fun pauses(httpsWorks: Boolean): List<Long> {
+            var now = 0L
+            val policy = TransportPolicy { now }
+            if (httpsWorks) policy.success(https, 45) else policy.failure(https)
+            return List(7) {
+                policy.failure(quic)
+                val started = now
+                while (!policy.canTry(quic)) now += 1_000
+                now - started
+            }
+        }
+        assertEquals(listOf(4L, 8L, 60L, 240L, 900L, 1_800L, 1_800L), pauses(true).map { it / 1_000 })
+        assertEquals(listOf(4L, 8L, 16L, 32L, 60L, 60L, 60L), pauses(false).map { it / 1_000 })
+    }
+
     @Test fun stalledUntimedRouteYieldsWithoutInventingLatency() {
         var now = 0L
         val policy = TransportPolicy { now }

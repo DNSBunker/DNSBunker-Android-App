@@ -17,7 +17,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.internal.tls.OkHostnameVerifier
 import java.io.Closeable
 import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.io.IOException
 import java.net.DatagramSocket
 import java.net.Inet6Address
@@ -217,7 +216,7 @@ class FallbackResolver(private val service: VpnService, private val network: Net
                             dotConnections[server] = it
                         }
                     }
-                    DataOutputStream(socket.outputStream).apply { writeShort(query.size); write(query); flush() }
+                    socket.outputStream.apply { write(DnsWire.framed(query)); flush() }
                     val input = DataInputStream(socket.inputStream)
                     val n = input.readUnsignedShort()
                     if (n !in 12..65535) throw IOException("Fallback DoT size")

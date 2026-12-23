@@ -12,7 +12,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -23,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.dnsbunker.android.R
 import org.dnsbunker.android.core.AdvancedStats
 import org.dnsbunker.android.core.AdvancedStatsSource
@@ -33,7 +33,7 @@ import java.text.NumberFormat
 internal fun AdvancedStatsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit) {
     BunkerCard {
         SwitchRow(stringResource(R.string.advanced_stats_title), stringResource(R.string.advanced_stats_privacy), enabled, setEnabled)
-        val persistence by AdvancedStats.persistence.collectAsState()
+        val persistence by AdvancedStats.persistence.collectAsStateWithLifecycle()
         if (persistence == PersistenceStatus.ERROR) {
             Hint(stringResource(R.string.stats_persist_error), warning())
             androidx.compose.material3.OutlinedButton(onClick = { AdvancedStats.setPersistent(false) }) {
@@ -49,7 +49,7 @@ internal fun AdvancedStatsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit) 
             Hint(stringResource(R.string.stats_persist_unsupported))
         }
         if (!enabled) return@BunkerCard
-        val stats by AdvancedStats.snapshot.collectAsState()
+        val stats by AdvancedStats.snapshot.collectAsStateWithLifecycle()
         if (!stats.enabled || stats.successful == 0L && stats.failures == 0L) {
             Hint(stringResource(R.string.advanced_stats_empty))
             return@BunkerCard

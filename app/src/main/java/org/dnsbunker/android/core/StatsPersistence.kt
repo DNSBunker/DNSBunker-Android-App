@@ -53,7 +53,7 @@ internal class StatsPersistence(
         if (status.value != PersistenceStatus.ON || scheduled != null) return
         val version = generation
         scheduled = scope.launch {
-            delay(5000)
+            delay(30_000)
             val snapshot = synchronized(lock) {
                 if (version != generation) return@launch
                 scheduled = null

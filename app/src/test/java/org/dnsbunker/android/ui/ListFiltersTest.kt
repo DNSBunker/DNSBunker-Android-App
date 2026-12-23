@@ -8,11 +8,11 @@ import org.junit.Test
 
 class ListFiltersTest {
     @Test fun categoryAndSearchApplyTogetherWithoutChangingHistory() {
-        val threat = BlockedEntry("one.example", BlockCategory.CTI, 3, 10)
+        val threat = BlockedEntry("one.example", BlockCategory.TIF, 3, 10)
         val tracker = BlockedEntry("two.example", BlockCategory.PRO, 1, 15)
         val entries = listOf(tracker, threat)
-        assertEquals(listOf(threat), filterBlocked(entries, " EXAMPLE. ", BlockCategory.CTI))
-        assertTrue(filterBlocked(entries, "two", BlockCategory.CTI).isEmpty())
+        assertEquals(listOf(threat), filterBlocked(entries, " EXAMPLE. ", BlockCategory.TIF))
+        assertTrue(filterBlocked(entries, "two", BlockCategory.TIF).isEmpty())
         assertEquals(entries, filterBlocked(entries, "", null))
     }
 

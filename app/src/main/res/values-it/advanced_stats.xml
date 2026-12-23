@@ -1,0 +1,18 @@
+<resources>
+    <string name="advanced_stats_title">Statistiche avanzate</string>
+    <string name="advanced_stats_privacy">Confronta il numero e i tempi di risposta delle query DNS per origine. Per impostazione predefinita questi valori restano in memoria. Se disattivi l’opzione, vengono cancellati.</string>
+    <string name="advanced_stats_empty">In attesa della prima query DNS.</string>
+    <string name="advanced_stats_totals">Risposte %1$s · Non riuscite %2$s</string>
+    <string name="advanced_stats_share">Quota di ogni origine sul totale delle risposte</string>
+    <string name="advanced_stats_cache">Cache locale</string>
+    <string name="advanced_stats_fallback">DNS di riserva</string>
+    <string name="advanced_stats_router">DNS della rete locale</string>
+    <string name="advanced_stats_counts">Risposte %1$s · Bloccate %2$s</string>
+    <string name="advanced_stats_times">Media %1$s · Massimo %2$s</string>
+    <string name="stats_persist_title">Conserva le statistiche dopo i riavvii</string>
+    <string name="stats_persist_body">L’app salva solo i conteggi e i tempi di risposta, cifrati su questo dispositivo e senza nomi di dominio. Disattiva l’opzione per eliminare i valori salvati.</string>
+    <string name="stats_persist_busy">Aggiornamento dell’archivio cifrato…</string>
+    <string name="stats_persist_error">Impossibile aggiornare l’archivio cifrato. Prova di nuovo a eliminare i valori salvati.</string>
+    <string name="stats_persist_delete">Elimina le statistiche salvate</string>
+    <string name="stats_persist_unsupported">L’archiviazione cifrata richiede Android 6 o successivo.</string>
+</resources>

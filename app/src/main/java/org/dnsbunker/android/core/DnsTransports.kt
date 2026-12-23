@@ -137,6 +137,7 @@ class ProtectedSockets(private val service: VpnService, private val underlay: Ne
     fun newSocket(localAddress: InetAddress? = null, localPort: Int = 0): Socket = (proxy?.socket() ?: Socket()).also { socket ->
         try {
             val network = underlay ?: throw IOException("No physical network")
+            socket.tcpNoDelay = true
             socket.bind(InetSocketAddress(localAddress, localPort))
             if (!service.protect(socket)) throw IOException("VpnService.protect failed")
             if (proxy?.endpoint?.address?.isLoopbackAddress != true) Compat.bind(network, socket)
@@ -343,7 +344,7 @@ class DnsOverTls(private val sockets: ProtectedSockets, private val ipIdentity: 
                 if(closed)throw IOException("DoT closed")
                 try {
                     val socket = connection?.takeUnless { it.isClosed } ?: register(connect())
-                    DataOutputStream(socket.outputStream).apply { writeShort(message.size);write(message);flush() }
+                    socket.outputStream.apply { write(DnsWire.framed(message));flush() }
                     val input = DataInputStream(socket.inputStream)
                     val n = input.readUnsignedShort();if(n !in 12..65535) throw IOException("DoT size")
                     val answer = ByteArray(n);input.readFully(answer)
@@ -366,7 +367,8 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     private val allowLocalDns: Boolean = false, transportOverride: List<DnsTransport>? = null,
     memoryKey: String? = null,
     networkSuffixes: List<String> = emptyList(),
-    private val budgetMillis: Long = 6_000, private val attemptMillis: Long = 3_500) : Closeable {
+    private val budgetMillis: Long = 6_000, private val attemptMillis: Long = 3_500,
+    private val onResult: (Boolean) -> Unit = {}) : Closeable {
     val networkHandle:Long?=network?.let(Compat::id)
     private val sockets = ProtectedSockets(service,network,settings.proxy)
     private val selection = settings.transportSelection
@@ -399,6 +401,8 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
     private val closed get() = shutdown.isCompleted
     @Volatile var lastTransport = "—"
         private set
+    @Volatile private var resolvedAt: Long? = null
+    fun resolvedSince(nanos: Long): Boolean = resolvedAt?.let { it - nanos >= 0 } == true
     fun startBackgroundProbes() {
         if (closed) return
         transports.filter { policy.needsProbe(it.name) }.forEach { transport ->
@@ -504,6 +508,10 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
             fallbackUntil = 0L
             if (AppState.snapshot.value.fallbackActive) AppState.update { it.copy(fallbackActive = false, fallbackServer = null) }
             if (recordMetrics) DnsCache.store(originalMessage, answer)
+            if (recordMetrics && DnsWire.resolved(answer)) {
+                resolvedAt = System.nanoTime()
+                onResult(true)
+            }
             if (recordMetrics && (claim == null || claim.compareAndSet(false, true))) {
                 if (AppState.snapshot.value.transport != name) AppState.update { it.copy(transport=name) }
                 val category=DnsWire.blockCategory(answer)
@@ -516,6 +524,7 @@ class DnsClient(private val service: VpnService, private val network: Network?, 
         if (closed) throw IOException("Network changed")
         if (clockError && android.provider.Settings.Global.getInt(service.contentResolver, android.provider.Settings.Global.AUTO_TIME, 1) == 0)
             AppState.update { it.copy(clockWrong = true) }
+        if (recordMetrics) onResult(false)
         if (fallbackConfigured) fallbackUntil = System.nanoTime() + 30_000_000_000L
         if (fallback && !closed) return fallbackDns(originalMessage, start)
         throw IOException("No verified encrypted transport",last)

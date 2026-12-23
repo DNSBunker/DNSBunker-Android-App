@@ -42,7 +42,7 @@
     <string name="statistics_title">Statistiques locales</string>
     <string name="failure_count">Échecs</string>
     <string name="watchdog">Surveillance de connexion</string>
-    <string name="statistics_body">Est comptée comme bloquée une réponse que DNSBunker marque comme bloquée (HaGeZi Pro, HaGeZi TIF, DNSBunker CTI ou la liste propre de DNSBunker). Un domaine qui n’existe tout simplement pas n’est pas compté. Les requêtes de vérification de l’app sont exclues.</string>
+    <string name="statistics_body">Est comptée comme bloquée une réponse que DNSBunker marque comme bloquée (HaGeZi Pro, HaGeZi TIF ou la liste propre de DNSBunker). Un domaine qui n’existe tout simplement pas n’est pas compté. Les requêtes de vérification de l’app sont exclues.</string>
     <string name="padding_title">Compléter les requêtes DNS</string>
     <string name="padding_body">Le bourrage EDNS arrondit les requêtes à des blocs de 128 octets. Il ne masque pas les noms de domaine.</string>
     <string name="watchdog_body">Vérifier régulièrement le DNS et tenter de rétablir les connexions défaillantes.</string>
@@ -119,7 +119,7 @@
     <string name="category_pro">Publicité et pistage · HaGeZi Pro</string>
     <string name="category_tif">Arnaques et logiciels malveillants · HaGeZi TIF</string>
     <string name="category_other">Autres blocages</string>
-    <string name="category_explainer">HaGeZi Pro filtre la publicité et le pistage. HaGeZi TIF et DNSBunker CTI filtrent les arnaques, l’hameçonnage et les logiciels malveillants. Chaque requête bloquée compte une fois pour la liste indiquée par le serveur. Les blocages CTI figurent dans « Autres blocages ». Un blocage ne prouve pas une attaque.</string>
+    <string name="category_explainer">HaGeZi Pro filtre la publicité et le pistage. HaGeZi TIF filtre les arnaques, l’hameçonnage et les logiciels malveillants. Chaque requête bloquée compte une fois pour la liste indiquée par le serveur. Un blocage ne prouve pas une attaque.</string>
     <string name="connect_latency">Établissement de connexion</string>
     <string name="warm_latency">Réponse DNS à chaud</string>
     <string name="wall_latency">Temps d’attente total</string>
@@ -240,7 +240,7 @@
     <string name="about_ads_title">Moins de publicité et de pistage</string>
     <string name="about_ads_body">Les adresses de publicité et de pistage de la liste HaGeZi Pro ne sont jamais atteintes, dans les apps, les jeux et le navigateur. Cela économise aussi des données et de la batterie.</string>
     <string name="about_threats_title">Protection contre les arnaques et les logiciels malveillants</string>
-    <string name="about_threats_body">Les sites d’hameçonnage, d’arnaque et de logiciels malveillants de HaGeZi TIF et de DNSBunker CTI sont bloqués avant qu’une connexion ne s’établisse.</string>
+    <string name="about_threats_body">Les sites d’hameçonnage, d’arnaque et de logiciels malveillants du HaGeZi Threat Intelligence Feed sont bloqués avant qu’une connexion ne s’établisse.</string>
     <string name="about_privacy_title">Plus de confidentialité</string>
     <string name="about_privacy_body">Votre réseau ne peut pas lire les requêtes chiffrées pour DNSBunker. Si vous activez le DNS système de secours ou le DNS local du routeur, le réseau pourra lire ces requêtes.</string>
     <string name="about_how">Comment ça marche : avant de charger quoi que ce soit, une app demande l’adresse (DNS), comme dans un annuaire. DNSBunker répond à ces questions et laisse les adresses indésirables sans réponse. Le reste du trafic va directement sur internet.</string>
@@ -283,7 +283,6 @@
     <string name="live_checking">Vérification de la protection</string>
     <string name="vpn_consent_needed">Autorisez le VPN pour que DNSBunker apparaisse dans Android.</string>
     <string name="settings_unavailable">Android ne peut pas ouvrir ces paramètres.</string>
-    <string name="cti_report_body">%1$s est bloqué par erreur ? Le formulaire CTI s’ouvre sur GitHub sans le domaine. Ne partagez que des noms d’hôtes publics.</string>
     <string name="fallback_responsibility">Le fournisseur de secours peut voir tes requêtes DNS. L’opérateur de DNSBunker n’est pas responsable des serveurs DNS tiers, de leur disponibilité, de leurs filtres ou de leurs pratiques de confidentialité.</string>
     <string name="fallback_presets">Préréglages · DNS sur HTTPS</string>
     <string name="fallback_order">Ordre des serveurs</string>

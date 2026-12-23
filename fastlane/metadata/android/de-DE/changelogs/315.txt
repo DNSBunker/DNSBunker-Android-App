@@ -1,0 +1,8 @@
+- Nach einem Netzwechsel antwortet DNS schneller wieder, vor allem beim Wechsel vom WLAN ins Mobilfunknetz.
+- WLAN gilt nicht mehr als getaktet, wenn der Schutz im Mobilfunknetz gestartet wurde.
+- Updates in der App brauchen ab Android 12 meist keine zweite Bestätigung mehr. Das gilt erst ab dem nächsten Update.
+- Italienisch als sechste Sprache.
+- DNSBunker CTI ist keine eigene Filterliste mehr.
+- Weniger Prüfungen im Hintergrund.
+
+Direktes Update ab 0.3.9. Sonst neu installieren.

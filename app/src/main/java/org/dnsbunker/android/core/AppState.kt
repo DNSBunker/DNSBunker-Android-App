@@ -96,7 +96,7 @@ object AppState {
             old.copy(lastActivity=result, lastActivityMillis=completedAt, queries=old.queries+1, blocked=old.blocked+hit,
                 blockedPro=old.blockedPro+if(category==DnsWire.BlockCategory.PRO)1 else 0,
                 blockedTif=old.blockedTif+if(category==DnsWire.BlockCategory.TIF)1 else 0,
-                blockedOther=old.blockedOther+if(category==DnsWire.BlockCategory.OTHER||category==DnsWire.BlockCategory.CTI)1 else 0,
+                blockedOther=old.blockedOther+if(category==DnsWire.BlockCategory.OTHER)1 else 0,
                 cacheHits=old.cacheHits+if(cached)1 else 0,
                 lastLatencyMillis=if(cached)old.lastLatencyMillis else elapsedMs,
                 latencyTotalMillis=old.latencyTotalMillis+if(cached)0 else elapsedMs,

@@ -108,6 +108,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.dnsbunker.android.BuildConfig
@@ -212,7 +215,12 @@ fun DnsBunkerScreen(status: RuntimeSnapshot, preferences: DnsSettings, actions: 
     BackHandler(enabled = tab != 0) { tab = 0 }
     var showVpnDisclosure by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { while (isActive) { delay(5000); AppState.advanceActivity() } }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) { AppState.advanceActivity(); delay(5000) }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,

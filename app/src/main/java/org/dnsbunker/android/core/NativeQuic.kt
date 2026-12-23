@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object NativeQuic {
     val available: Boolean = runCatching { System.loadLibrary("dnsbunker_quic"); true }.getOrDefault(false)
+    internal val dispatcher = Dispatchers.IO.limitedParallelism(32)
     @JvmStatic external fun nativeCreate(fd: Int, ip: String, peer: String, roots: String): Long
     @JvmStatic external fun nativeCreateCustom(fd: Int, ip: String, peer: String, roots: String, port: Int, path: String): Long
     @JvmStatic external fun nativeQuery(handle: Long, kind: Int, query: ByteArray, timeoutMillis: Int): ByteArray
@@ -64,7 +65,7 @@ class QuicBackend(private val service: VpnService, private val network: Network)
         } catch (error: Exception) { socket.close(); throw error }
     }
     suspend fun query(kind: Int, ipIdentity: Boolean, query: ByteArray, timeout: Int = 1800): ByteArray = exchange(kind,ipIdentity,query,timeout).answer
-    suspend fun exchange(kind:Int,ipIdentity:Boolean,query:ByteArray,timeout:Int=1800):DnsExchange = withContext(Dispatchers.IO) {
+    suspend fun exchange(kind:Int,ipIdentity:Boolean,query:ByteArray,timeout:Int=1800):DnsExchange = withContext(NativeQuic.dispatcher) {
         var last: IOException? = null
         val preference="$kind/$ipIdentity"
         val addresses=DnsEndpoint.addresses.mapNotNull { it.hostAddress }.sortedBy {if(it==preferred[preference])0 else 1}

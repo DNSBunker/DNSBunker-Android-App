@@ -26,10 +26,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.dnsbunker.android.core.AppState
 import org.dnsbunker.android.core.AppProxy
 import org.dnsbunker.android.core.PrivateDns
@@ -199,8 +199,8 @@ class MainActivity : ComponentActivity() {
             },
         )
         setContent {
-            val status by AppState.snapshot.collectAsState()
-            val preferences by settings.value.collectAsState()
+            val status by AppState.snapshot.collectAsStateWithLifecycle()
+            val preferences by settings.value.collectAsStateWithLifecycle()
             DnsBunkerTheme { DnsBunkerScreen(status = status, preferences = preferences, actions = actions) }
         }
     }

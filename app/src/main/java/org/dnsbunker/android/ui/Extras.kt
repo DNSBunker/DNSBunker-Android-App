@@ -54,7 +54,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import org.dnsbunker.android.core.ANDROID_AUTO
 import org.dnsbunker.android.core.AppProxy
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -79,6 +78,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -351,7 +351,7 @@ internal fun PrivateDnsHelperDialog(openSettings: () -> Unit, onDismiss: () -> U
 
 @Composable
 internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit) {
-    val entries by BlockedLog.entries.collectAsState()
+    val entries by BlockedLog.entries.collectAsStateWithLifecycle()
     var selected by remember(enabled, entries.isEmpty()) { mutableStateOf<BlockedEntry?>(null) }
     val context = LocalContext.current
     val timeFormat = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
@@ -405,13 +405,12 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
     entries.firstOrNull { it.domain == selected?.domain }?.let { entry ->
         val open = rememberLinkOpener()
         val copied = stringResource(R.string.blocked_copied)
-        val isCti = entry.category == DnsWire.BlockCategory.CTI
         AlertDialog(
             onDismissRequest = { selected = null },
             title = { Text(entry.domain, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-            text = { Text(stringResource(if (isCti) R.string.cti_report_body else R.string.blocked_report_body, entry.domain), fontSize = 14.sp, lineHeight = 20.sp) },
+            text = { Text(stringResource(R.string.blocked_report_body, entry.domain), fontSize = 14.sp, lineHeight = 20.sp) },
             confirmButton = {
-                TextButton(onClick = { selected = null; open(if (isCti) "https://github.com/DNSBunker/CTI/issues/new?title=False%20positive%3A%20" else LISTSEEK_URL + URLEncoder.encode(entry.domain, "UTF-8")) }) {
+                TextButton(onClick = { selected = null; open(LISTSEEK_URL + URLEncoder.encode(entry.domain, "UTF-8")) }) {
                     Text(stringResource(R.string.blocked_report))
                 }
             },
@@ -426,7 +425,6 @@ internal fun BlockedDomainsCard(enabled: Boolean, setEnabled: (Boolean) -> Unit)
 private fun categoryLabel(category: DnsWire.BlockCategory): String = when (category) {
     DnsWire.BlockCategory.PRO -> "HaGeZi Pro"
     DnsWire.BlockCategory.TIF -> "HaGeZi TIF"
-    DnsWire.BlockCategory.CTI -> "DNSBunker CTI"
     else -> stringResource(R.string.category_short_other)
 }
 

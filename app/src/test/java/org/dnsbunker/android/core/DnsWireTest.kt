@@ -69,6 +69,26 @@ class DnsWireTest {
         assertTrue((oversized[2].toInt() and 2) != 0)
     }
 
+    @Test fun `stream framing puts the length in front of the unchanged message`() {
+        val query = DnsWire.pad(DnsWire.healthQuery())
+        val framed = DnsWire.framed(query)
+        assertEquals(query.size, (framed[0].toInt() and 255 shl 8) or (framed[1].toInt() and 255))
+        assertTrue(query.contentEquals(framed.copyOfRange(2, framed.size)))
+        val large = DnsWire.framed(ByteArray(65535))
+        assertEquals(65537, large.size)
+        assertEquals(listOf<Byte>(-1, -1), large.take(2))
+        for (size in listOf(0, 11, 65536)) assertTrue(runCatching { DnsWire.framed(ByteArray(size)) }.isFailure)
+    }
+
+    @Test fun `only answers with records count as resolved`() {
+        val failed = DnsWire.servfail(DnsWire.healthQuery())
+        assertFalse(DnsWire.resolved(failed))
+        assertFalse(DnsWire.resolved(failed.copyOf().apply { this[7] = 1 }))
+        assertFalse(DnsWire.resolved(failed.copyOf().apply { this[3] = 0x80.toByte() }))
+        assertTrue(DnsWire.resolved(failed.copyOf().apply { this[3] = 0x80.toByte(); this[7] = 1 }))
+        assertFalse(DnsWire.resolved(ByteArray(4)))
+    }
+
     @Test(expected = IOException::class)
     fun `HTTPS DNS body is bounded even without content length`() {
         DnsWire.readBounded(ByteArrayInputStream(ByteArray(700)), maxBytes = 512)

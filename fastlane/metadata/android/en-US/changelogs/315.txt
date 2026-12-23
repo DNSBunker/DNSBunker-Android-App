@@ -1,0 +1,8 @@
+- DNS recovers faster after network changes, especially from Wi-Fi to mobile data.
+- Wi-Fi is no longer treated as metered when protection was started on mobile data.
+- Starting with the next update, in-app updates usually need no second confirmation on Android 12 or later.
+- Italian added as the sixth language.
+- DNSBunker CTI is no longer a separate filter list.
+- Fewer background checks.
+
+Update directly from 0.3.9 or later. Older versions require a reinstall.

@@ -13,9 +13,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class LocaleResourcesTest {
-    @Test fun `five locales have translated actions and preserve security disclosures`() {
+    @Test fun `six locales have translated actions and preserve security disclosures`() {
         val expected = mapOf("en" to "Enable protection", "de" to "Schutz aktivieren",
-            "es" to "Activar protección", "fr" to "Activer la protection", "ru" to "Включить защиту")
+            "es" to "Activar protección", "fr" to "Activer la protection", "it" to "Attiva protezione",
+            "ru" to "Включить защиту")
         expected.forEach { (tag, label) ->
             val config = Configuration().apply { setLocales(LocaleList.forLanguageTags(tag)) }
             val context = RuntimeEnvironment.getApplication().createConfigurationContext(config)

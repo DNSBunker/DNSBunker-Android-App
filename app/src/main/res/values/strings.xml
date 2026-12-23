@@ -42,7 +42,7 @@
     <string name="statistics_title">Local statistics</string>
     <string name="failure_count">Failures</string>
     <string name="watchdog">Connection monitor</string>
-    <string name="statistics_body">Counted as blocked is an answer that DNSBunker marks as blocked (HaGeZi Pro, HaGeZi TIF, DNSBunker CTI or DNSBunker’s own list). A domain that simply does not exist is not counted. The app’s own check queries are excluded.</string>
+    <string name="statistics_body">Counted as blocked is an answer that DNSBunker marks as blocked (HaGeZi Pro, HaGeZi TIF or DNSBunker’s own list). A domain that simply does not exist is not counted. The app’s own check queries are excluded.</string>
     <string name="padding_title">Pad DNS queries</string>
     <string name="padding_body">EDNS padding rounds query sizes to 128-byte blocks. It does not hide domain names.</string>
     <string name="watchdog_body">Check DNS resolution periodically and attempt recovery after connection failures.</string>
@@ -119,7 +119,7 @@
     <string name="category_pro">Ads &amp; tracking · HaGeZi Pro</string>
     <string name="category_tif">Scams &amp; malware · HaGeZi TIF</string>
     <string name="category_other">Other blocks</string>
-    <string name="category_explainer">HaGeZi Pro filters ads and tracking. HaGeZi TIF and DNSBunker CTI filter phishing, scams and malware. Each blocked query counts once under the filter reported by the server. CTI blocks are included in “Other blocks”. A block alone does not prove an attack.</string>
+    <string name="category_explainer">HaGeZi Pro filters ads and tracking. HaGeZi TIF filters phishing, scams and malware. Each blocked query counts once under the filter reported by the server. A block alone does not prove an attack.</string>
     <string name="connect_latency">Connection setup</string>
     <string name="warm_latency">Warm DNS response</string>
     <string name="wall_latency">Total wait time</string>
@@ -239,7 +239,7 @@
     <string name="about_ads_title">Fewer ads and less tracking</string>
     <string name="about_ads_body">Ad and tracking addresses from the HaGeZi Pro list are never reached, in apps, games and the browser. That also saves data and battery.</string>
     <string name="about_threats_title">Protection from scams and malware</string>
-    <string name="about_threats_body">Phishing, scam and malware sites from the HaGeZi TIF and DNSBunker CTI are blocked before a connection is made.</string>
+    <string name="about_threats_body">Phishing, scam and malware sites from the HaGeZi Threat Intelligence Feed are blocked before a connection is made.</string>
     <string name="about_privacy_title">More privacy</string>
     <string name="about_privacy_body">Your network cannot read DNS queries encrypted for DNSBunker. If you enable system DNS fallback or local router DNS, the network can read those queries.</string>
     <string name="about_how">How it works: before an app loads anything, it asks for the address (DNS), like looking up a phone book. DNSBunker answers these questions and lets unwanted addresses run into nothing. All other traffic goes straight to the internet.</string>
@@ -282,7 +282,6 @@
     <string name="live_checking">Checking protection</string>
     <string name="vpn_consent_needed">Allow the VPN connection so Android can list DNSBunker.</string>
     <string name="settings_unavailable">Android could not open these settings.</string>
-    <string name="cti_report_body">Was %1$s blocked by mistake? The DNSBunker CTI form opens on GitHub without the domain. Only share public hostnames.</string>
     <string name="fallback_responsibility">The fallback provider can see your DNS queries. The DNSBunker operator is not responsible for third-party DNS servers, their availability, filtering or privacy practices.</string>
     <string name="fallback_presets">Presets · DNS over HTTPS</string>
     <string name="fallback_order">Server order</string>

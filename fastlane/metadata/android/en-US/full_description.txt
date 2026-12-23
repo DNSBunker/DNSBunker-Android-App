@@ -18,7 +18,7 @@
 <li>Optional list of recently blocked domains with a link to report false positives.</li>
 <li>Clear hints when the DNSBunker server or the network is the problem, and a guide to use DNSBunker through Android's Private DNS without the app VPN.</li>
 <li>Local names such as nas.home.arpa are never sent to the public resolver; router DNS can be allowed for trusted Wi-Fi networks.</li>
-<li>Automatic recovery after network changes, restart after updates and phone restarts, Quick Settings tile, dark mode and five languages (English, German, French, Spanish, Russian).</li>
+<li>Automatic recovery after network changes, restart after updates and phone restarts, Quick Settings tile, dark mode and six languages (English, German, French, Spanish, Italian, Russian).</li>
 <li>Built-in updates from the official GitHub releases, verified by checksum and signature.</li>
 <li>Runs on Android 5.0 and newer.</li>
 </ul>
@@ -37,9 +37,9 @@
 <li>Notifications: shows the protection status while it is active.</li>
 <li>Battery optimization: optional request so Android stops the protection less often.</li>
 <li>Run at startup: turns protection back on after a phone restart if it was on before.</li>
-<li>Install apps: only used to install verified updates of DNSBunker itself.</li>
+<li>Install apps: only used to install verified updates of DNSBunker itself. You start them in the app. On Android 12 or later, Android usually does not ask again.</li>
 <li>Location all the time: optional, only so Wi-Fi exceptions apply right after a restart.</li>
-<li>Visible apps: the app list for app exceptions shows only apps with a launcher icon; it is never sent anywhere.</li>
+<li>Visible apps: used for the list of app exceptions, which can also show system apps. The list never leaves your device.</li>
 </ul>
 
 <p>Apps that use their own encrypted DNS (for example some browsers) are not affected by any system DNS protection. Privacy policy: https://dnsbunker.org/privacy.html</p>

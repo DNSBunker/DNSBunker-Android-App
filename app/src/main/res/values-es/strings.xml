@@ -42,7 +42,7 @@
     <string name="statistics_title">Estadísticas locales</string>
     <string name="failure_count">Errores</string>
     <string name="watchdog">Monitor de conexión</string>
-    <string name="statistics_body">Cuenta como bloqueada una respuesta que DNSBunker marca como bloqueada (HaGeZi Pro, HaGeZi TIF, DNSBunker CTI o la lista propia de DNSBunker). Un dominio que simplemente no existe no cuenta. Las consultas de comprobación de la app quedan excluidas.</string>
+    <string name="statistics_body">Cuenta como bloqueada una respuesta que DNSBunker marca como bloqueada (HaGeZi Pro, HaGeZi TIF o la lista propia de DNSBunker). Un dominio que simplemente no existe no cuenta. Las consultas de comprobación de la app quedan excluidas.</string>
     <string name="padding_title">Rellenar consultas DNS</string>
     <string name="padding_body">El relleno EDNS ajusta las consultas a bloques de 128 bytes. No oculta los nombres de dominio.</string>
     <string name="watchdog_body">Comprobar el DNS periódicamente e intentar restablecerlo si falla la conexión.</string>
@@ -119,7 +119,7 @@
     <string name="category_pro">Anuncios y rastreo · HaGeZi Pro</string>
     <string name="category_tif">Estafas y malware · HaGeZi TIF</string>
     <string name="category_other">Otros bloqueos</string>
-    <string name="category_explainer">HaGeZi Pro filtra publicidad y rastreo. HaGeZi TIF y DNSBunker CTI filtran phishing, estafas y malware. Cada consulta bloqueada cuenta una vez en la lista indicada por el servidor. Los bloqueos de CTI figuran en «Otros bloqueos». Un bloqueo no demuestra un ataque.</string>
+    <string name="category_explainer">HaGeZi Pro filtra publicidad y rastreo. HaGeZi TIF filtra phishing, estafas y malware. Cada consulta bloqueada cuenta una vez en la lista indicada por el servidor. Un bloqueo no demuestra un ataque.</string>
     <string name="connect_latency">Establecimiento de conexión</string>
     <string name="warm_latency">Respuesta DNS en conexión abierta</string>
     <string name="wall_latency">Espera total</string>
@@ -240,7 +240,7 @@
     <string name="about_ads_title">Menos anuncios y rastreo</string>
     <string name="about_ads_body">Las direcciones de anuncios y rastreo de la lista HaGeZi Pro nunca se alcanzan, en apps, juegos y en el navegador. Eso también ahorra datos y batería.</string>
     <string name="about_threats_title">Protección contra estafas y malware</string>
-    <string name="about_threats_body">Los sitios de phishing, estafa y malware del HaGeZi TIF y DNSBunker CTI se bloquean antes de que se establezca una conexión.</string>
+    <string name="about_threats_body">Los sitios de phishing, estafa y malware del HaGeZi Threat Intelligence Feed se bloquean antes de que se establezca una conexión.</string>
     <string name="about_privacy_title">Más privacidad</string>
     <string name="about_privacy_body">Tu red no puede leer las consultas cifradas para DNSBunker. Si activas el DNS del sistema como respaldo o el DNS local del router, la red podrá leer esas consultas.</string>
     <string name="about_how">Cómo funciona: antes de cargar algo, una app pregunta por la dirección (DNS), como en una guía telefónica. DNSBunker responde a esas preguntas y deja las direcciones no deseadas en el vacío. El resto del tráfico va directo a internet.</string>
@@ -283,7 +283,6 @@
     <string name="live_checking">Comprobando la protección</string>
     <string name="vpn_consent_needed">Autoriza la VPN para que Android muestre DNSBunker.</string>
     <string name="settings_unavailable">Android no pudo abrir estos ajustes.</string>
-    <string name="cti_report_body">¿Se bloqueó %1$s por error? El formulario de CTI se abre en GitHub sin el dominio. Comparte solo nombres de host públicos.</string>
     <string name="fallback_responsibility">El proveedor de respaldo puede ver tus consultas DNS. El operador de DNSBunker no se responsabiliza de los servidores DNS de terceros, su disponibilidad, filtros ni prácticas de privacidad.</string>
     <string name="fallback_presets">Preajustes · DNS sobre HTTPS</string>
     <string name="fallback_order">Orden de los servidores</string>

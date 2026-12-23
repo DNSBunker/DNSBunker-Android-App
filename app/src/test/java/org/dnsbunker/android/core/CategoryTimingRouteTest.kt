@@ -16,35 +16,37 @@ class CategoryTimingRouteTest {
  @Test fun exactFilterMarkersIdentifyNxdomainSoaAndCname(){
   for(type in listOf(5,6)){
    assertEquals(DnsWire.BlockCategory.PRO,DnsWire.blockCategory(response("pro.rpz.dnsbunker.org",type)))
-   assertEquals(DnsWire.BlockCategory.CTI,DnsWire.blockCategory(response("CTI.rpz.dnsbunker.org",type)))
-   assertEquals(DnsWire.BlockCategory.TIF,DnsWire.blockCategory(response("tif.rpz.dnsbunker.org",type)))
+   assertEquals(DnsWire.BlockCategory.TIF,DnsWire.blockCategory(response("TIF.rpz.dnsbunker.org",type)))
   }
  }
- @Test fun recordedCtiResponseAndStandaloneEdeIdentifyTheSameList(){
-  val wire=javaClass.getResource("/cti-nxdomain.hex")!!.readText().trim().chunked(2).map{it.toInt(16).toByte()}.toByteArray()
+ @Test fun recordedResponseFromAnUnknownListCountsAsOther(){
+  val wire=javaClass.getResource("/unknown-list-nxdomain.hex")!!.readText().trim().chunked(2).map{it.toInt(16).toByte()}.toByteArray()
   assertTrue(DnsWire.hasBlockingEde(wire))
-  assertEquals(DnsWire.BlockCategory.CTI,DnsWire.blockCategory(wire))
+  assertEquals(DnsWire.BlockCategory.OTHER,DnsWire.blockCategory(wire))
   val query=wire.copyOfRange(0,12)+name(DnsWire.firstQuestionName(wire).trimEnd('.'))+byteArrayOf(0,1,0,1)
   query[2]=1
   query[3]=0
   query.fill(0,6,12)
   try {
    DnsCache.store(query,wire,1000)
-   assertEquals(DnsWire.BlockCategory.CTI,DnsCache.lookup(query,2000)?.category)
+   assertEquals(DnsWire.BlockCategory.OTHER,DnsCache.lookup(query,2000)?.category)
   } finally {
    DnsCache.clear()
   }
-  val marker="Blocked by DNSBunker (CTI)".toByteArray()
-  val ede=DnsWire.servfail(DnsWire.healthQuery()).apply{this[11]=1}+
-    byteArrayOf(0,0,41,4,0,0,0,0,0,0,(marker.size+6).toByte(),0,15,0,(marker.size+2).toByte(),0,15)+marker
-  assertEquals(DnsWire.BlockCategory.CTI,DnsWire.blockCategory(ede))
-  ede[ede.lastIndex]=0
-  assertEquals(DnsWire.BlockCategory.OTHER,DnsWire.blockCategory(ede))
-  assertEquals(DnsWire.BlockCategory.NONE,DnsWire.blockCategory(response("cti.rpz.dnsbunker.org.example")))
  }
- @Test fun ctiBlocksCountAsOtherForCachedAndLiveQueriesAndReset(){
+ @Test fun standaloneEdeNamesTheList(){
+  for((list,category) in listOf("HaGeZi Pro" to DnsWire.BlockCategory.PRO,"HaGeZi TIF" to DnsWire.BlockCategory.TIF)){
+   val marker="Blocked by DNSBunker ($list)".toByteArray()
+   val ede=DnsWire.servfail(DnsWire.healthQuery()).apply{this[11]=1}+
+     byteArrayOf(0,0,41,4,0,0,0,0,0,0,(marker.size+6).toByte(),0,15,0,(marker.size+2).toByte(),0,15)+marker
+   assertEquals(category,DnsWire.blockCategory(ede))
+   ede[ede.lastIndex]=0
+   assertEquals(DnsWire.BlockCategory.OTHER,DnsWire.blockCategory(ede))
+  }
+ }
+ @Test fun otherBlocksCountForCachedAndLiveQueriesAndReset(){
   AppState.resetStatistics()
-  for(cached in listOf(false,true)) AppState.recordQuery(10,true,DnsWire.BlockCategory.CTI,cached=cached)
+  for(cached in listOf(false,true)) AppState.recordQuery(10,true,DnsWire.BlockCategory.OTHER,cached=cached)
   val state=AppState.snapshot.value
   assertEquals(0L,state.blockedPro+state.blockedTif)
   assertEquals(2L,state.blocked)

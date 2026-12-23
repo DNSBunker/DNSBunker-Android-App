@@ -11,6 +11,9 @@ class TransportPolicy(
     private val memory: MutableMap<String, Health>? = null,
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
+    private companion object {
+        val BLOCKED_QUIC_PAUSES = longArrayOf(4_000, 8_000, 60_000, 4 * 60_000, 15 * 60_000, 30 * 60_000)
+    }
     data class Health(
         val ready: Boolean = false, val failures: Int = 0, val retryAt: Long = 0, val latency: Long = Long.MAX_VALUE,
         val average: Double = 0.0, val samples: Int = 0, val failureRate: Double = 0.0, val updatedAt: Long = 0,
@@ -37,9 +40,12 @@ class TransportPolicy(
     @Synchronized fun failure(name: String) {
         val old = states[name] ?: Health()
         val failures = (old.failures + 1).coerceAtMost(6)
-        store(name, old.copy(ready = false, failures = failures, retryAt = nowMillis() + (2_000L shl failures).coerceAtMost(60_000),
+        store(name, old.copy(ready = false, failures = failures, retryAt = nowMillis() + pause(name, failures),
             failureRate = decayed(old) * 0.8 + 0.2, updatedAt = nowMillis()))
     }
+    private fun pause(name: String, failures: Int): Long =
+        if (quic(name) && states.any { (other, health) -> !quic(other) && health.ready }) BLOCKED_QUIC_PAUSES[failures - 1]
+        else (2_000L shl failures).coerceAtMost(60_000)
     @Synchronized fun state(name: String) = states[name] ?: Health()
     @Synchronized fun canTry(name: String) = nowMillis() >= (states[name]?.retryAt ?: 0)
     @Synchronized fun needsProbe(name: String): Boolean {

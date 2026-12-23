@@ -1,0 +1,19 @@
+<resources>
+    <string name="transport_picker_title">Protocolli DNS e identità del server</string>
+    <string name="transport_picker_auto">Automatico</string>
+    <string name="transport_picker_required">Scegli almeno un protocollo disponibile.</string>
+    <string name="transport_picker_scope">Queste opzioni valgono per DNSBunker. I server di riserva e la prova manuale del proxy tramite HTTPS usano impostazioni proprie.</string>
+    <string name="transport_picker_reset">Ripristina la selezione automatica</string>
+    <string name="transport_picker_protocols">Protocolli consentiti</string>
+    <string name="transport_picker_proxy">Il proxy supporta solo DoH/2 e DoT. Le altre scelte restano salvate.</string>
+    <string name="transport_picker_native">QUIC non è disponibile su questo dispositivo.</string>
+    <string name="transport_picker_identity">Identità del server</string>
+    <string name="transport_picker_certificate">Il certificato TLS viene sempre verificato. La modalità IP può aiutare se una rete filtra i nomi dei server.</string>
+    <string name="transport_picker_sni">Solo nome del server (SNI)</string>
+    <string name="transport_picker_ip">Solo IP diretto</string>
+    <string name="transport_picker_proxy_blocked">Consenti DoH/2 o DoT prima di attivare un proxy.</string>
+    <string name="compatibility_title">Modalità di compatibilità</string>
+    <string name="compatibility_body">Escludi in un solo passaggio le app installate per auto, smartwatch e trasmissione dello schermo.</string>
+    <string name="compatibility_consent">Solo le app elencate qui sotto aggireranno DNSBunker. Le loro query DNS possono non essere cifrate. Se disattivi questa modalità, le esclusioni manuali restano.</string>
+    <string name="compatibility_empty">Nessuna app compatibile trovata. Puoi comunque selezionare le app manualmente.</string>
+</resources>

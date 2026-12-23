@@ -166,7 +166,7 @@ object DnsWire {
         return result
     }
 
-    enum class BlockCategory { NONE, PRO, TIF, CTI, OTHER }
+    enum class BlockCategory { NONE, PRO, TIF, OTHER }
     private fun nameAt(data:ByteArray,start:Int):Pair<String,Int> {
         val end=skipName(data,start)
         var at=start;val labels=mutableListOf<String>()
@@ -179,7 +179,7 @@ object DnsWire {
         throw IllegalArgumentException("DNS pointer loop")
     }
     fun blockCategory(response:ByteArray):BlockCategory = runCatching {
-        var pro=false;var tif=false;var cti=false
+        var pro=false;var tif=false
         if(responseCode(response)==3) {
             var at=12
             repeat(u16(response,4)){at=skipName(response,at)+4}
@@ -189,7 +189,6 @@ object DnsWire {
                 when (name) {
                     "pro.rpz.dnsbunker.org" -> pro = true
                     "tif.rpz.dnsbunker.org" -> tif = true
-                    "cti.rpz.dnsbunker.org" -> cti = true
                 }
             }
             repeat(count) {
@@ -205,7 +204,6 @@ object DnsWire {
         when {
             tif -> BlockCategory.TIF
             pro -> BlockCategory.PRO
-            cti -> BlockCategory.CTI
             else -> blockingEdeCategory(response)
         }
     }.getOrDefault(BlockCategory.NONE)
@@ -235,7 +233,6 @@ object DnsWire {
                         if (cur + 4 + length > end) return BlockCategory.NONE
                         if (code == 15 && length >= 2 && u16(response, cur + 4) == 15) {
                             return when (String(response, cur + 6, length - 2, Charsets.US_ASCII)) {
-                                "Blocked by DNSBunker (CTI)" -> BlockCategory.CTI
                                 "Blocked by DNSBunker (HaGeZi TIF)" -> BlockCategory.TIF
                                 "Blocked by DNSBunker (HaGeZi Pro)" -> BlockCategory.PRO
                                 else -> BlockCategory.OTHER
@@ -258,6 +255,17 @@ object DnsWire {
             runCatching {
                 wellFormedAnswer(answer) && parseQuestion(question) == parseQuestion(answer)
             }.getOrDefault(false)
+
+    fun resolved(response: ByteArray): Boolean =
+        response.size >= 12 && (response[3].toInt() and 15) == 0 && u16(response, 6) > 0
+
+    fun framed(message: ByteArray): ByteArray {
+        require(message.size in 12..MAX_SIZE) { "invalid DNS message size" }
+        val result = ByteArray(message.size + 2)
+        putU16(result, 0, message.size)
+        message.copyInto(result, 2)
+        return result
+    }
 
     private fun wellFormedAnswer(message: ByteArray): Boolean {
         if (message.size !in 17..MAX_SIZE || u16(message, 4) != 1) return false

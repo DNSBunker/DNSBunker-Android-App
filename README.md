@@ -1,6 +1,6 @@
 # DNSBunker for Android
 
-DNSBunker for Android 5.0 and newer sends system DNS queries to [dnsbunker.org](https://dnsbunker.org) over encrypted, certificate-verified connections by default. The resolver uses HaGeZi Pro, HaGeZi Threat Intelligence Feed and [DNSBunker CTI](https://github.com/DNSBunker/CTI) to filter advertising, tracking, phishing and malware.
+DNSBunker for Android 5.0 and newer sends system DNS queries to [dnsbunker.org](https://dnsbunker.org) over encrypted, certificate-verified connections by default. The resolver uses HaGeZi Pro and the HaGeZi Threat Intelligence Feed (TIF) to filter advertising, tracking, phishing and malware.
 
 The app uses a local VPN. It does not hide your IP address. Apps with their own encrypted DNS can bypass system DNS filtering.
 
@@ -24,7 +24,7 @@ The protection screen shows the current connection and the last DNS result. A sh
 - Session statistics kept only in memory: answered and blocked queries, HaGeZi Pro and HaGeZi TIF categories, other blocks, response times
 - Wi-Fi exceptions, app exceptions including system apps such as Android Auto, local name protection (`home.arpa`, `.local`, `fritz.box`, private reverse zones and, on trusted Wi-Fi, the router's DHCP search domain if it is a private name) and optional router DNS for trusted Wi-Fi networks
 - Pause for 5, 15 or 60 minutes from the app or the notification. Wi-Fi sign-in uses a separate, time-limited exception for the Android sign-in app.
-- Optional list of recently blocked domains (memory only) with links to Listseek for HaGeZi and GitHub for CTI. The CTI report form opens without sending the selected domain
+- Optional list of recently blocked domains (memory only) with a link to report false positives on Listseek
 - Status hints that tell apart no internet, an unreachable DNSBunker server and a disrupted DNS service; guide for using DNSBunker through Android's Private DNS without the app VPN
 - Server addresses are learned over encrypted DNS and cached; built-in addresses are only a fallback. Connections by IP address must present a certificate valid for both the IP and `dnsbunker.org`
 - Automatic recovery after network changes, connection monitor, EDNS padding
@@ -32,7 +32,7 @@ The protection screen shows the current connection and the last DNS result. A sh
 - Updates itself from the GitHub releases after verifying the SHA-256 checksum and the signing certificate (can be turned off)
 - Runs on Android 5.0 and newer
 - No ads, no trackers, no telemetry, no account; Android backups disabled
-- English, German, French, Spanish and Russian
+- English, German, French, Spanish, Italian and Russian
 
 Apps that bring their own encrypted DNS (for example some browsers) are not covered by any system DNS protection. Excluded apps and manual pauses may use the network’s normal DNS.
 
@@ -46,7 +46,7 @@ Hotspot and USB tethering clients generally use separate network routes. Configu
 
 - **DNS protocols and server identity** lets you restrict the primary resolver to selected protocols or to IP or SNI. Automatic selection remains the default. These choices do not change separately configured fallback servers, app updates or the manual proxy test.
 - **Compatibility mode** previews installed companion apps for Android Auto, watches and casting before excluding them. You can remove individual exceptions in the app picker. Turning the mode off preserves manual exclusions. Excluded apps may use unfiltered, unencrypted DNS.
-- **Advanced statistics** is off by default. Enabling it keeps counts and response times per source in memory. On Android 6 or later, **Keep statistics across restarts** is a second, independent opt-in. It saves the existing aggregates and subsequent changes on the device using AES-256-GCM and an Android Keystore key. Writes are grouped over five seconds, so abrupt shutdowns can lose recent changes. The encrypted file is excluded from backup. No domains, SSIDs or per-query timestamps are stored in it. Turning off persistence deletes the file and key. Turning off advanced statistics also clears the in-memory counters. The optional blocked-domain history is separate. Filter that history by list or search for a domain.
+- **Advanced statistics** is off by default. Enabling it keeps counts and response times per source in memory. On Android 6 or later, **Keep statistics across restarts** is a second, independent opt-in. It saves the existing aggregates and subsequent changes on the device using AES-256-GCM and an Android Keystore key. Writes are grouped over thirty seconds, so abrupt shutdowns can lose recent changes. The encrypted file is excluded from backup. No domains, SSIDs or per-query timestamps are stored in it. Turning off persistence deletes the file and key. Turning off advanced statistics also clears the in-memory counters. The optional blocked-domain history is separate. Filter that history by list or search for a domain.
 
 
 ## Fallback DNS
@@ -151,7 +151,7 @@ The VPN interface announces two virtual DNS servers (`198.18.0.1`, `fd77:db4b::1
 
 In comprehensive mode the tunnel carries public IPv4/IPv6 routes. A gVisor user-space stack answers port 53 traffic locally through the encrypted resolver and relays all other TCP/UDP connections directly from protected sockets. Private networks stay outside the tunnel unless Android lockdown mode requires full routes.
 
-The statistics use the filter marker returned by the resolver. A query matching several lists counts once. Ordinary NXDOMAIN answers without a block marker do not count as blocks. The app does not download the CTI list or send a separate lookup to classify a domain.
+The statistics use the filter marker returned by the resolver. A query matching several lists counts once. Ordinary NXDOMAIN answers without a block marker do not count as blocks. The app does not download block lists or send a separate lookup to classify a domain.
 
 ## Privacy
 
@@ -170,4 +170,4 @@ Bundled third-party components and their licenses are listed in [licenses/NOTICE
 
 ### Kurz auf Deutsch
 
-DNSBunker verschlüsselt standardmäßig die DNS-Anfragen deines Android-Geräts und schickt sie an den filternden Resolver von dnsbunker.org. Die App wählt automatisch zwischen DoH/2, DoH/3, DoQ und DoT. HaGeZi Pro, HaGeZi TIF und DNSBunker CTI filtern Werbung, Tracking, Betrug und Schadsoftware. Wenn du das System-DNS als Rückfalloption aktivierst, können Anfragen bei einem Ausfall unverschlüsselt übertragen werden.
+DNSBunker verschlüsselt standardmäßig die DNS-Anfragen deines Android-Geräts und schickt sie an den filternden Resolver von dnsbunker.org. Die App wählt automatisch zwischen DoH/2, DoH/3, DoQ und DoT. HaGeZi Pro und HaGeZi TIF filtern Werbung, Tracking, Betrug und Schadsoftware. Wenn du das System-DNS als Rückfalloption aktivierst, können Anfragen bei einem Ausfall unverschlüsselt übertragen werden.

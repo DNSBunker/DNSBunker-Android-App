@@ -45,7 +45,7 @@ class StatsPersistenceTest {
             data.value = data.value.copy(failures = it + 1L)
             controller.changed()
         }
-        clock.advanceTimeBy(4999)
+        clock.advanceTimeBy(29_999)
         assertEquals(1, writes)
         clock.advanceUntilIdle()
         assertEquals(2, writes)
