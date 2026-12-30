@@ -41,7 +41,14 @@ data class Release(val version: String, val apkName: String, val apkUrl: String,
 object Updater {
     private const val LATEST = "https://api.github.com/repos/DNSBunker/DNSBunker-Android-App/releases/latest"
     private const val MAX_APK = 300L * 1024 * 1024
-    internal fun client(proxy: AppProxy?): OkHttpClient =
+    @Volatile private var shared: Pair<AppProxy?, OkHttpClient>? = null
+
+    internal fun client(proxy: AppProxy?): OkHttpClient {
+        shared?.let { if (it.first == proxy) return it.second }
+        return newClient(proxy).also { shared = proxy to it }
+    }
+
+    private fun newClient(proxy: AppProxy?): OkHttpClient =
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(15, TimeUnit.MINUTES).followRedirects(true).followSslRedirects(false)
             .apply { if (Trust.needsBundledRoots) sslSocketFactory(Trust.socketFactory, Trust.trustManager) }

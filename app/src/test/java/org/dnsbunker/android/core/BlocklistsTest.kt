@@ -118,6 +118,24 @@ class BlocklistsTest {
             assertNull(input, Blocklists.address(input))
     }
 
+    @Test fun redirectsAreFollowedOnlyToPublicHttpsHosts() {
+        fun moved(to: String) = status(302).header("Location", to)
+        server.answer = { if (it.url.host == "lists.example") moved("https://mirror.example/pro.txt") else list("||moved.example^") }
+        add()
+        assertTrue(blocks("moved.example"))
+        assertEquals(listOf("lists.example", "mirror.example"), server.requests.map { it.url.host })
+        for (target in listOf("http://mirror.example/x", "https://192.168.1.1/x", "https://[fd00::1]/x", "https://router/x", "file:///data/x")) {
+            server.requests.clear()
+            server.answer = { moved(target) }
+            assertEquals(target, UNREACHABLE, fail("https://lists.example/second"))
+            assertEquals(target, 1, server.requests.size)
+        }
+        server.requests.clear()
+        server.answer = { moved("https://lists.example/loop") }
+        assertEquals(UNREACHABLE, fail("https://lists.example/loop"))
+        assertEquals(6, server.requests.size)
+    }
+
     @Test fun whatCannotBeAListIsRefusedWithAReason() {
         assertEquals(ADDRESS, fail("http://lists.example/dns/pro.txt"))
         for (code in listOf(204, 304, 404, 500)) {

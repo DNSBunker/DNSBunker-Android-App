@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.Call
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -78,6 +79,7 @@ object Blocklists {
 
     private const val INDEX = "lists.json"
     private const val RETRY_HOURS = 1
+    private const val MAX_REDIRECTS = 5
     private val publicHost = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)+")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val requests = SupervisorJob(scope.coroutineContext.job)
@@ -273,25 +275,36 @@ object Blocklists {
     }
 
     private fun download(job: Job, proxy: AppProxy?, list: Blocklist, parse: (Source, String?, String?) -> ListContent): ListContent? {
-        val http = client(proxy)
-        val request = Request.Builder().url(requireNotNull(list.address)).header("User-Agent", "DNSBunker-Android").apply {
-            list.etag?.let { header("If-None-Match", it) }
-            list.modified?.let { header("If-Modified-Since", it) }
-        }.build()
-        val call = http.newCall(request)
-        this.call = call
+        val http = client(proxy).newBuilder().followRedirects(false).build()
+        var url = requireNotNull(list.address).toHttpUrl()
         try {
-            job.ensureActive()
-            call.execute().use { response ->
-                if (response.code == 304 && list.rules > 0) return null
-                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                return parse(requireNotNull(response.body).source(), response.header("ETag"), response.header("Last-Modified"))
+            for (hop in 0..MAX_REDIRECTS) {
+                val request = Request.Builder().url(url).header("User-Agent", "DNSBunker-Android").apply {
+                    list.etag?.let { header("If-None-Match", it) }
+                    list.modified?.let { header("If-Modified-Since", it) }
+                }.build()
+                val call = http.newCall(request)
+                this.call = call
+                job.ensureActive()
+                call.execute().use { response ->
+                    if (response.isRedirect) {
+                        url = response.header("Location")?.let(url::resolve)?.takeIf(::redirectTarget) ?: throw IOException("Redirect refused")
+                    } else {
+                        if (response.code == 304 && list.rules > 0) return null
+                        if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                        return parse(requireNotNull(response.body).source(), response.header("ETag"), response.header("Last-Modified"))
+                    }
+                }
             }
+            throw IOException("Too many redirects")
         } finally {
             this.call = null
             http.connectionPool.evictAll()
         }
     }
+
+    internal fun redirectTarget(url: HttpUrl): Boolean =
+        url.isHttps && publicHost.matches(url.host) && url.host.substringAfterLast('.').any { it !in '0'..'9' }
 
     private class Limited(source: Source, private var left: Long) : ForwardingSource(source) {
         override fun read(sink: Buffer, byteCount: Long): Long {

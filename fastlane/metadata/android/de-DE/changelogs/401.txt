@@ -1,0 +1,5 @@
+- Netzwerk-Bibliotheken aktualisiert (QUIC, Kryptografie), mit Korrekturen für stabilere Verbindungen
+- Blocklisten-Downloads folgen Weiterleitungen nur zu öffentlichen HTTPS-Adressen
+- Update-Prüfung und Blocklisten-Downloads teilen sich einen Verbindungspool
+
+Direktes Update ab 0.3.9. Sonst neu installieren.
